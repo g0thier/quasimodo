@@ -1,0 +1,178 @@
+import { expect, test } from '@playwright/test'
+
+async function install(page, layers) {
+  await page.getByLabel('Importer un preset JSON').setInputFiles({
+    name: 'layers.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({
+      version: 1, name: 'Layers', layers: layers.map(layer => ({ target: 'frame', enabled: true, opacity: 1, ...layer })),
+    })),
+  })
+}
+
+async function add(page, name) {
+  await page.getByRole('button', { name: 'Ajouter un filtre' }).click()
+  await page.getByRole('menuitem', { name, exact: true }).click()
+}
+
+test('stack order changes the live image and Levels measures its input', async ({ page }) => {
+  await page.goto('/')
+  await install(page, [
+    { id: 'levels', effect: 'levels' },
+    { id: 'invert', effect: 'invert' },
+    { id: 'solid', effect: 'solid', rgb: [255, 0, 0] },
+  ])
+  await page.getByRole('button', { name: 'Signal de test' }).click()
+  await expect(page.getByRole('img', { name: 'Histogramme en direct' })).toBeVisible()
+  const blackIn = page.getByRole('spinbutton', { name: 'Noir en entrée · valeur' })
+  await page.getByRole('combobox', { name: 'Canal', exact: true }).selectOption('red')
+  await blackIn.fill('20')
+  await page.getByRole('combobox', { name: 'Canal', exact: true }).selectOption('blue')
+  await expect(blackIn).toHaveValue('0')
+  await page.getByRole('combobox', { name: 'Canal', exact: true }).selectOption('red')
+  await expect(blackIn).toHaveValue('20')
+
+  const red = () => page.getByLabel('Flux vidéo').evaluate(video => {
+    if (video.readyState < 2) return null
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1
+    const context = canvas.getContext('2d')
+    context.drawImage(video, 0, 0, 1, 1)
+    return context.getImageData(0, 0, 1, 1).data[0]
+  })
+  await expect.poll(red).toBeLessThan(20)
+  const solid = page.locator('[data-layer-id="solid"]')
+  const invert = page.locator('[data-layer-id="invert"]')
+  await solid.dragTo(invert, { targetPosition: { x: 30, y: 8 } })
+  await expect(page.locator('.layer-list > li').nth(1)).toHaveAttribute('data-layer-id', 'solid')
+  await expect.poll(red).toBeGreaterThan(235)
+})
+
+test('keyboard mode, Alt duplication and shared selection transforms', async ({ page }) => {
+  await page.goto('/')
+  const keyboard = page.getByRole('button', { name: 'Système de raccourcis clavier' })
+  await keyboard.click()
+  await page.getByRole('button', { name: 'macOS' }).click()
+  await page.keyboard.down('Alt')
+  await expect(page.locator('.pressed-keys kbd')).toHaveText('⌥')
+  await page.keyboard.up('Alt')
+  await expect(page.locator('.pressed-keys')).toHaveCount(0)
+  const reset = page.getByRole('button', { name: 'Réinitialiser la configuration' })
+  page.once('dialog', dialog => dialog.dismiss())
+  await reset.click()
+  await expect(page.locator('.layer-list > li')).toHaveCount(3)
+  page.once('dialog', dialog => dialog.accept())
+  await reset.click()
+  await expect(page.locator('.layer-list > li')).toHaveCount(0)
+
+  await add(page, 'Couleur unie')
+  await page.getByRole('button', { name: 'Cadre vidéo', exact: true }).click()
+  const rotate = page.getByRole('button', { name: 'Rotation de 90° horaire', exact: true })
+  await expect(rotate).toBeDisabled()
+  await page.getByRole('button', { name: 'Rectangle', exact: true }).click()
+  const surface = page.getByLabel('Surface de dessin Bézier')
+  const box = await surface.boundingBox()
+  const move = (x, y) => page.mouse.move(box.x + x * box.width, box.y + y * box.height)
+  for (const x of [0.2, 0.55]) {
+    await move(x, 0.15)
+    await page.mouse.down()
+    await move(x + 0.13, 0.35)
+    await page.mouse.up()
+  }
+  const paths = surface.locator('.mask-path')
+  await expect(paths).toHaveCount(2)
+  const original = await paths.evaluateAll(items => items.map(item => item.getAttribute('d')))
+  await page.getByRole('button', { name: 'Déplacer', exact: true }).click()
+  await move(0.25, 0.25)
+  await page.keyboard.down('Shift')
+  await page.mouse.down()
+  await page.mouse.up()
+  await page.keyboard.up('Shift')
+  await page.mouse.down()
+  await page.keyboard.down('Alt')
+  await move(0.25, 0.65)
+  await page.mouse.up()
+  await page.keyboard.up('Alt')
+  await expect(paths).toHaveCount(4)
+  const duplicate = await paths.evaluateAll(items => items.map(item => item.getAttribute('d')))
+  expect(duplicate.slice(0, 2)).toEqual(original)
+  await rotate.click()
+  const rotated = await paths.evaluateAll(items => items.map(item => item.getAttribute('d')))
+  expect(rotated.slice(0, 2)).toEqual(original)
+  expect(rotated.slice(2)).not.toEqual(duplicate.slice(2))
+})
+
+test('gradient stops and direct guide edits commit to the inspector', async ({ page }) => {
+  await page.goto('/')
+  await add(page, 'Dégradé')
+  await page.getByLabel('Type de dégradé').selectOption('radial')
+  await page.getByRole('button', { name: 'Ajouter un point de couleur' }).click()
+  await page.getByRole('spinbutton', { name: 'Opacité du point · valeur' }).fill('40')
+  await page.getByRole('spinbutton', { name: 'Rouge RVB · valeur' }).fill('170')
+  await page.getByRole('button', { name: 'Point de couleur 1' }).click()
+  await expect(page.getByRole('spinbutton', { name: 'Opacité du point · valeur' })).toHaveValue('100')
+  await page.getByRole('button', { name: 'Point de couleur 2' }).click()
+  await expect(page.getByRole('spinbutton', { name: 'Opacité du point · valeur' })).toHaveValue('40')
+  const handle = page.locator('[data-gradient-handle="end"]')
+  const box = await handle.boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x - 25, box.y - 25, { steps: 4 })
+  await page.mouse.up()
+  await expect(page.getByRole('spinbutton', { name: 'Angle · valeur' })).not.toHaveValue('0')
+})
+
+test('layer blur softens grain on the whole image and is suspended on a Bézier mask', async ({ page }) => {
+  await page.goto('/')
+  await install(page, [
+    { id: 'grain', effect: 'grain', size: 25, roughness: 50, amount: 0 },
+    { id: 'gray', effect: 'solid', rgb: [128, 128, 128] },
+  ])
+  await page.getByRole('button', { name: 'Signal de test' }).click()
+  const variation = () => page.getByLabel('Flux vidéo').evaluate(video => {
+    if (video.readyState < 2) return null
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 32
+    const context = canvas.getContext('2d')
+    context.drawImage(video, video.videoWidth / 2 - 16, video.videoHeight / 2 - 16, 32, 32, 0, 0, 32, 32)
+    const rgba = context.getImageData(0, 0, 32, 32).data
+    let difference = 0
+    for (let y = 0; y < 32; y++) {
+      for (let x = 1; x < 32; x++) {
+        const index = 4 * (y * 32 + x)
+        difference += Math.abs(rgba[index] - rgba[index - 4])
+      }
+    }
+    return difference / (32 * 31)
+  })
+  await expect.poll(variation).toBe(0)
+  await page.getByRole('spinbutton', { name: 'Quantité · valeur' }).fill('90')
+  await expect.poll(variation).toBeGreaterThan(8)
+  const blur = page.getByRole('spinbutton', { name: 'flou · valeur' })
+  await blur.fill('32')
+  await expect.poll(variation).toBeLessThan(2)
+
+  await page.getByRole('button', { name: 'Cadre vidéo', exact: true }).click()
+  const target = page.getByRole('combobox', { name: 'Appliquer à' })
+  await target.selectOption('mask')
+  await expect(blur).toHaveCount(0)
+  await expect(page.getByRole('slider', { name: 'Bord progressif' })).toBeVisible()
+  await expect.poll(variation).toBeGreaterThan(8)
+  await target.selectOption('frame')
+  await expect(blur).toHaveValue('32')
+  await expect.poll(variation).toBeLessThan(2)
+})
+
+test('preset controls are in the top bar and deleting the last contour keeps the layer', async ({ page }) => {
+  await page.goto('/')
+  const toolbar = page.getByRole('group', { name: 'Commandes du projet' })
+  await toolbar.getByRole('button', { name: 'Préréglages' }).click()
+  await expect(toolbar.getByRole('button', { name: 'Preset vide' })).toBeVisible()
+  await toolbar.getByRole('button', { name: 'Lumière douce' }).click()
+  const surface = page.getByLabel('Surface de dessin Bézier')
+  await expect(surface.locator('[data-contour]')).toHaveCount(1)
+  await surface.press('Delete')
+  await expect(surface.locator('[data-contour]')).toHaveCount(0)
+  await expect(page.locator('.layer-list > li')).toHaveCount(3)
+  await page.getByRole('button', { name: 'Annuler', exact: true }).click()
+  await expect(surface.locator('[data-contour]')).toHaveCount(1)
+})

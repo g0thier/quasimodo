@@ -15,7 +15,7 @@ test('rotated eye basis retains its scale and can round trip points and handles'
 })
 
 test('closed paths include the final cubic back to the first point', () => {
-  const { points } = defaultMask()
+  const [points] = defaultMask().contours
   assert.equal(pathData(points).match(/ C /g).length, 4)
   assert(pathData(points).endsWith(' Z'))
   assert.equal(pathData(points, false).match(/ C /g).length, 3)

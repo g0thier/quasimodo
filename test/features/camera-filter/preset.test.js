@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildCurve, lightPreset, neutralCurve, parsePreset } from '../../../src/features/camera-filter/preset.js'
+import { lightPreset, parsePreset } from '../../../src/features/camera-filter/preset.js'
 
 test('exported light preset round trips without losing controls or handles', () => {
   assert.deepEqual(parsePreset(JSON.stringify(lightPreset)), lightPreset)
@@ -14,9 +14,27 @@ test('rejects unknown versions, repeated IDs and unordered curve points', () => 
   assert.throws(() => parsePreset(preset), /curve order/)
 })
 
-test('neutral tone preserves each 8-bit intensity and raised shadows stay localized on the curve', () => {
-  assert.deepEqual([...buildCurve(neutralCurve)], Array.from({ length: 256 }, (_, index) => index))
-  const lifted = buildCurve([[0, 0], [0.25, 0.4], [0.75, 0.75], [1, 1]])
-  assert(lifted[63] > 63)
-  assert.equal(lifted[216], 216)
+test('v1 round trips a multizone mask and rejects the construction-era points field', () => {
+  const preset = structuredClone(lightPreset)
+  const mask = preset.layers[1].mask
+  mask.contours.push(mask.contours[0].slice().reverse())
+  assert.deepEqual(parsePreset(JSON.stringify(preset)), preset)
+  mask.points = mask.contours[0]
+  delete mask.contours
+  assert.throws(() => parsePreset(preset), /mask.contours/)
+})
+
+test('v1 preserves a layer with blur after its last contour is removed', () => {
+  const preset = structuredClone(lightPreset)
+  preset.layers[0].blur = 16
+  preset.layers[0].mask.contours = []
+  assert.deepEqual(parsePreset(JSON.stringify(preset)), preset)
+})
+
+test('v1 stores open paths and rejects references to missing paths', () => {
+  const preset = structuredClone(lightPreset)
+  preset.layers[0].mask.openContours = [0]
+  assert.deepEqual(parsePreset(JSON.stringify(preset)), preset)
+  preset.layers[0].mask.openContours = [1]
+  assert.throws(() => parsePreset(preset), /mask.openContours/)
 })

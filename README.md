@@ -2,7 +2,7 @@
 
 ## Description
 
-Quasimodo is a browser studio for designing live video-call filters. Edit the effect stack on the left and preview the processed camera track on the right. Save the look as JSON and use the same JavaScript engine in another web app.
+Quasimodo is a browser studio for designing live video-call filters. Draw on the reference face beside the live camera preview, with layers and properties on the right. Save the look as JSON and use the same JavaScript engine in another web app.
 
 ## Table of Contents
 
@@ -59,11 +59,11 @@ pnpm dev
 ```
 
 1. Choose **Activer la caméra** or **Signal de test**.
-2. Try **Lumière douce** or start from **Preset vide**. Edit and reorder layers from top to bottom in processing order.
-3. Target **Masque Bézier** and select **Nouveau tracé**. Click to place a corner, drag to create handles, and click the first node to close the shape.
+2. Open **Préréglages** in the top toolbar to try **Lumière douce** or start from **Preset vide**. Add fills, effects or adjustments from the filter icon in the left toolbar. Drag layers to reorder them. The engine processes the stack from bottom to top.
+3. Select a layer, choose **Visage** or **Cadre vidéo**, and select **Plume**. Click on the reference to start a contour, drag to create handles, and click the first node to close the shape. Click an endpoint with the Pen to resume an open contour, then click its other endpoint to close it. Closing the contour switches to the Points tool. Press `P` to draw another contour. You can draw before turning on the camera.
 4. Switch to **WebRTC** to see what the local peer receives. Export the preset with **Exporter JSON**.
 
-On the drawing surface, use `P` for the pen, `A` to edit individual points and handles, `V` to move the whole path, and `Shift+C` to convert an anchor. Use `Alt/Option` to move one handle independently and `Shift` to constrain the handle angle. `Delete` removes the selected node and `Escape` cancels a new path. Use `Cmd/Ctrl+Z` to undo and add `Shift` to redo.
+Right-click the pen tool slot or click its active button again to choose between the four pen and anchor tools. On the drawing surface, use `P` for the pen, `A` to edit individual points and handles, `V` to move the whole path, `+` and `-` to add or remove anchor points, and `Shift+C` to convert an anchor. Use `C` for **Couper**. Click an anchor or segment to cut the path, and hold Alt/Option to add an anchor. Use `M` for rectangles and `L` for ellipses. Hold `Shift` to draw a square or circle, or `Alt/Option` to draw from the center. Each new contour adds a region to the selected layer’s mask. With the Move tool, Shift-click shapes to select several, then Alt/Option-drag to duplicate them. Use the top toolbar to rotate or flip the selection around its shared center. The keyboard menu switches between macOS and Windows shortcuts. Use `Alt/Option` to move one handle independently and `Shift` to constrain the handle angle. `Delete` removes the active contour and `Escape` cancels a new path. Use `Cmd/Ctrl+Z` to undo and add `Shift` to redo.
 
 ## 📦 Install & execute
 
@@ -97,7 +97,7 @@ filter.dispose()
 input.getTracks().forEach(track => track.stop())
 ```
 
-A preset has `version: 1`, a `name`, and an ordered `layers` array. Each layer has an ID, enabled state, opacity, target, and effect settings. A Bézier node stores its position and two handle offsets. Frame coordinates are normalized to the image. Face coordinates use the center and angle of the eyes, with one unit equal to the distance between them. Treat the JSON exported from the studio as the reference format. `parsePreset()` accepts a JSON string or object and throws if the input is invalid.
+A preset has `version: 1`, a `name`, and a `layers` array in panel order, with the topmost layer first. Each layer has an ID, enabled state, opacity, target, and effect settings. Layers targeting the whole image, person, or background can use the `blur` setting to soften their output. Each Bézier mask uses `contours`, an array of Bézier paths. An optional `openContours` array lists the zero-based indices of open paths. Their fills close straight between endpoints for the mask. Each contour is an array of nodes with a position and two handle offsets. Contours share the layer’s mask anchor and feather, and their regions are combined before the effect is applied. A mask with no contours leaves the layer in the stack without affecting the image. Frame coordinates are normalized to the image. Face coordinates use the center and angle of the eyes, with one unit equal to the distance between them. Treat the JSON exported from the studio as the reference format. `parsePreset()` accepts a JSON string or object and throws if the input is invalid.
 
 To build the static editor after fetching the assets, run `pnpm build`. Run `pnpm test` for unit tests. Install browser test builds with `pnpm exec playwright install firefox webkit` and run `pnpm test:browser`. The Chrome project uses the installed Google Chrome.
 

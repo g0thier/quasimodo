@@ -1,5 +1,7 @@
 import { pathData, transformNodes } from './geometry.js'
-import { buildCurve } from './preset.js'
+import { effectParameters, layerTypes } from './filters/index.js'
+import { effectShader } from './filters/shader.js'
+import { histogramFromPixels } from './filters/levels/filter.js'
 
 const vertexSource = `#version 300 es
 layout(location = 0) in vec2 corner;
@@ -16,36 +18,14 @@ out vec4 pixel;
 uniform sampler2D original, alternate, mask, curve;
 uniform int mode, region;
 uniform vec2 stepSize;
-uniform vec4 color;
 uniform float opacity;
-const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
-
-vec3 colorGrade(vec3 rgb) {
-  float y = dot(rgb, luma);
-  float hue = radians(color.x);
-  float u = rgb.b - y;
-  float v = rgb.r - y;
-  float c = cos(hue), s = sin(hue);
-  float b = (c * u - s * v) * (1.0 + color.y);
-  float r = (s * u + c * v) * (1.0 + color.y);
-  vec3 shifted = vec3(r, -(luma.r * r + luma.b * b) / luma.g, b);
-  float shadows = mix(1.0, 1.0 - smoothstep(0.16, 0.7, y), color.w);
-  return y + shifted + color.z * shadows * vec3(0.13, 0.028, -0.13);
-}
+${effectShader}
 
 void main() {
   vec3 rgb = texture(original, uv).rgb;
   if (mode == 0) { pixel = vec4(rgb, 1.0); return; }
   if (mode == 1) {
-    vec3 sum = rgb * 0.204164;
-    sum += (texture(original, uv + stepSize).rgb + texture(original, uv - stepSize).rgb) * 0.180174;
-    sum += (texture(original, uv + stepSize * 2.0).rgb +
-            texture(original, uv - stepSize * 2.0).rgb) * 0.123832;
-    sum += (texture(original, uv + stepSize * 3.0).rgb +
-            texture(original, uv - stepSize * 3.0).rgb) * 0.066282;
-    sum += (texture(original, uv + stepSize * 4.0).rgb +
-            texture(original, uv - stepSize * 4.0).rgb) * 0.027630;
-    pixel = vec4(sum, 1.0);
+    pixel = vec4(sampleBlur(rgb), 1.0);
     return;
   }
   float amount = opacity;
@@ -54,13 +34,7 @@ void main() {
     amount *= region == 1 ? person : 1.0 - person;
   }
   if (region == 3) amount *= texture(mask, vec2(uv.x, 1.0 - uv.y)).r;
-  vec3 adjusted = texture(alternate, uv).rgb;
-  if (mode == 3) {
-    float y = dot(rgb, luma);
-    float next = texture(curve, vec2((y * 255.0 + 0.5) / 256.0, 0.5)).r;
-    adjusted = rgb + (next - y);
-  }
-  if (mode == 4) adjusted = colorGrade(rgb);
+  vec3 adjusted = applyEffect(rgb, amount);
   pixel = vec4(mix(rgb, clamp(adjusted, 0.0, 1.0), amount), 1.0);
 }`
 
@@ -87,7 +61,7 @@ export function createRenderer(canvas) {
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
   gl.enableVertexAttribArray(0)
   const uniforms = Object.fromEntries(
-    ['original', 'alternate', 'mask', 'curve', 'mode', 'region', 'stepSize', 'color', 'opacity']
+    ['original', 'alternate', 'mask', 'curve', 'mode', 'region', 'stepSize', 'p[0]', 'resolution', 'time', 'opacity']
       .map(name => [name, gl.getUniformLocation(program, name)]),
   )
 
@@ -112,12 +86,24 @@ export function createRenderer(canvas) {
   }))
   const maskCanvas = document.createElement('canvas')
   const maskContext = maskCanvas.getContext('2d', { alpha: false })
+  const unionCanvas = document.createElement('canvas')
+  const unionContext = unionCanvas.getContext('2d')
   let width = 0
   let height = 0
   let videoWidth = 0
   let videoHeight = 0
   let maskUploaded
   let curveUploaded
+  const histogramTarget = { texture: texture(0), frame: gl.createFramebuffer(), width: 96, height: 54 }
+  const histogramPixels = new Uint8Array(histogramTarget.width * histogramTarget.height * 4)
+  let lastHistogram
+  let histogramTime = -Infinity
+  let clock = 0
+  const parameters = new Float32Array(12)
+  bind(0, histogramTarget.texture)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, histogramTarget.width, histogramTarget.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, histogramTarget.frame)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, histogramTarget.texture, 0)
   let shapeUploaded
   let shapeFace
   const curves = new WeakMap()
@@ -145,7 +131,7 @@ export function createRenderer(canvas) {
   }
 
   function draw(mode, input, target = null, { alternate, mask: maskTexture, region = 0, opacity = 1,
-    step = [0, 0], color = [0, 0, 0, 0] } = {}) {
+    step = [0, 0], values = [] } = {}) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, target?.frame ?? null)
     gl.viewport(0, 0, target?.width ?? width, target?.height ?? height)
     bind(0, input)
@@ -160,8 +146,21 @@ export function createRenderer(canvas) {
     gl.uniform1i(uniforms.region, region)
     gl.uniform1f(uniforms.opacity, opacity)
     gl.uniform2fv(uniforms.stepSize, step)
-    gl.uniform4fv(uniforms.color, color)
+    if (mode >= 3) {
+      parameters.fill(0)
+      parameters.set(values)
+      gl.uniform1fv(uniforms['p[0]'], parameters)
+      gl.uniform2f(uniforms.resolution, width, height)
+      gl.uniform1f(uniforms.time, clock / 1000)
+    }
     gl.drawArrays(gl.TRIANGLES, 0, 3)
+  }
+
+  function blurred(input, radius) {
+    const distance = radius * height / 720
+    draw(1, input, targets[2], { step: [distance / (4 * width), 0] })
+    draw(1, targets[2].texture, targets[3], { step: [0, distance / (4 * height)] })
+    return targets[3].texture
   }
 
   function shape(mask, face) {
@@ -173,9 +172,22 @@ export function createRenderer(canvas) {
     const { width: w, height: h } = maskCanvas
     maskContext.fillStyle = 'black'
     maskContext.fillRect(0, 0, w, h)
-    const points = transformNodes(mask.points, face)
-    const path = new Path2D()
-    path.addPath(new Path2D(pathData(points)), new DOMMatrix([w, 0, 0, h, 0, 0]))
+    const scale = new DOMMatrix([w, 0, 0, h, 0, 0])
+    const paths = mask.contours.map((points, index) => {
+      const path = new Path2D()
+      path.addPath(new Path2D(pathData(transformNodes(points, face), !mask.openContours?.includes(index))), scale)
+      return path
+    })
+    if (paths.length > 1) {
+      if (unionCanvas.width !== w || unionCanvas.height !== h) {
+        unionCanvas.width = w
+        unionCanvas.height = h
+      }
+      unionContext.clearRect(0, 0, w, h)
+      unionContext.fillStyle = 'white'
+      // Each path keeps its own winding rule. Overlapping paths contribute to one mask.
+      for (const path of paths) unionContext.fill(path)
+    }
     const blur = Math.min(w, h) * mask.feather
     maskContext.save()
     maskContext.fillStyle = 'white'
@@ -184,14 +196,16 @@ export function createRenderer(canvas) {
       maskContext.shadowColor = 'white'
       maskContext.shadowBlur = blur
     }
-    maskContext.fill(path)
+    if (paths.length === 1) maskContext.fill(paths[0])
+    else maskContext.drawImage(unionCanvas, 0, 0)
     maskContext.restore()
     bind(2, shapeTexture)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, maskCanvas)
   }
 
   return {
-    render(video, layers, { face, faceStrength, person }) {
+    render(video, layers, { face, faceStrength, person, now = 0, histogramLayer, onHistogram }) {
+      clock = now
       if (canvas.width !== width || canvas.height !== height) resize()
       bind(0, videoTexture)
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
@@ -211,12 +225,22 @@ export function createRenderer(canvas) {
 
       let current = videoTexture
       let index = 0
-      for (const layer of layers) {
+      for (let i = layers.length - 1; i >= 0; i--) {
+        const layer = layers[i]
+        if (layer.id === histogramLayer && onHistogram &&
+          (lastHistogram !== histogramLayer || now - histogramTime >= 250)) {
+          draw(0, current, histogramTarget)
+          gl.readPixels(0, 0, histogramTarget.width, histogramTarget.height, gl.RGBA, gl.UNSIGNED_BYTE, histogramPixels)
+          onHistogram({ id: layer.id, bins: histogramFromPixels(histogramPixels) })
+          lastHistogram = histogramLayer
+          histogramTime = now
+        }
         if (!layer.enabled || !layer.opacity) continue
         const target = targets[index]
         const isFace = layer.mask?.anchor === 'face'
         const segmented = layer.target === 'person' || layer.target === 'background'
         const fallback = !person && layer.target === 'background' && layer.effect === 'blur'
+        if (layer.target === 'mask' && !layer.mask.contours.length) continue
         if ((segmented && !person && !fallback) || (isFace && !face)) continue
         if (layer.target === 'mask') shape(layer.mask, isFace ? face : null)
         const options = {
@@ -227,25 +251,30 @@ export function createRenderer(canvas) {
 
         if (layer.effect === 'blur') {
           if (!layer.radius) continue
-          const radius = layer.radius * height / 720
-          draw(1, current, targets[2], { step: [radius / (4 * width), 0] })
-          draw(1, targets[2].texture, targets[3], { step: [0, radius / (4 * height)] })
-          draw(2, current, target, { ...options, alternate: targets[3].texture })
-        } else if (layer.effect === 'curve') {
-          if (!curves.has(layer.points)) curves.set(layer.points, buildCurve(layer.points))
-          const lookup = curves.get(layer.points)
-          if (curveUploaded !== lookup) {
-            bind(3, curveTexture)
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 256, 1, 0, gl.RED, gl.UNSIGNED_BYTE, lookup)
-            curveUploaded = lookup
-          }
-          draw(3, current, target, options)
+          draw(2, current, target, { ...options, alternate: blurred(current, layer.radius) })
         } else {
-          const { hue, saturation, warmth, shadows } = layer
-          draw(4, current, target, { ...options, color: [hue, saturation, warmth, Number(shadows)] })
+          const filter = layerTypes[layer.effect]
+          if (filter.lookup) {
+            if (!curves.has(layer)) curves.set(layer, filter.lookup(layer))
+            const lookup = curves.get(layer)
+            if (curveUploaded !== lookup) {
+              bind(3, curveTexture)
+              gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, lookup)
+              curveUploaded = lookup
+            }
+          }
+          draw(filter.mode, current, target, {
+            ...options, values: effectParameters(layer, isFace ? face : null),
+          })
         }
         current = target.texture
-        index = 1 - index
+        if (layer.target !== 'mask' && layer.effect !== 'blur' && layer.blur) {
+          const destination = targets[1 - index]
+          draw(2, current, destination, { ...options, alternate: blurred(current, layer.blur) })
+          current = destination.texture
+        } else {
+          index = 1 - index
+        }
       }
       draw(0, current)
     },
@@ -255,6 +284,8 @@ export function createRenderer(canvas) {
         gl.deleteTexture(target.texture)
       }
       for (const value of [videoTexture, personTexture, shapeTexture, curveTexture]) gl.deleteTexture(value)
+      gl.deleteFramebuffer(histogramTarget.frame)
+      gl.deleteTexture(histogramTarget.texture)
       gl.deleteBuffer(vertices)
       gl.deleteProgram(program)
     },

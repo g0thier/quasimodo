@@ -1,7 +1,7 @@
 import { faceFrame } from './geometry.js'
 import { emptyPreset, parsePreset } from './preset.js'
 import { createRenderer } from './renderer.js'
-import { createVision } from './vision.js'
+import { createVision } from './vision/vision.js'
 
 export { emptyPreset, lightPreset, parsePreset } from './preset.js'
 
@@ -10,10 +10,10 @@ export { emptyPreset, lightPreset, parsePreset } from './preset.js'
  * The caller supplies the URL of the served models and WASM files when needed.
  * @param {MediaStreamTrack} inputTrack
  * @param {unknown} config
- * @param {{assetBase?: string, onStatus?: Function, signal?: AbortSignal, createWorker?: Function, trackFace?: boolean}} options
+ * @param {{assetBase?: string, onStatus?: Function, onHistogram?: (sample: {id: string, bins: Record<string, number[]>}) => void, signal?: AbortSignal, createWorker?: Function, trackFace?: boolean}} options
  */
 export async function createCameraFilter(inputTrack, config = emptyPreset, {
-  assetBase = './vision/', onStatus = () => {}, signal, createWorker, trackFace = false,
+  assetBase = './vision/', onStatus = () => {}, onHistogram, signal, createWorker, trackFace = false,
 } = {}) {
   if (inputTrack?.kind !== 'video' || inputTrack.readyState === 'ended') {
     throw new TypeError('Une piste vidéo active est nécessaire')
@@ -40,6 +40,7 @@ export async function createCameraFilter(inputTrack, config = emptyPreset, {
   let vision
   let wanted
   let latestStatus
+  let histogramLayer
   const errors = {}
 
   function refreshVision() {
@@ -114,7 +115,7 @@ export async function createCameraFilter(inputTrack, config = emptyPreset, {
       if (!faceStrength) face = undefined
     }
     renderer.render(video, preset.layers, {
-      face, faceStrength, person: now - lastPerson < 850 ? mask : null,
+      face, faceStrength, person: now - lastPerson < 850 ? mask : null, now, histogramLayer, onHistogram,
     })
     publish(now, 'live')
   }
@@ -186,6 +187,7 @@ export async function createCameraFilter(inputTrack, config = emptyPreset, {
         preset = parsePreset(value)
         refreshVision()
       },
+      setHistogramLayer(id) { histogramLayer = id },
       dispose: () => dispose(),
     }
   } catch (error) {

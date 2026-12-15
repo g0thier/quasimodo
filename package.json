@@ -5,9 +5,12 @@
   "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@11.3.0",
-  "exports": "./src/features/camera-filter/index.js",
+  "exports": {
+    "types": "./src/features/camera-filter/index.d.ts",
+    "default": "./src/features/camera-filter/index.js"
+  },
   "bin": { "quasimodo-assets": "./scripts/fetch-vision-assets.mjs" },
-  "files": ["src/features/camera-filter", "scripts/fetch-vision-assets.mjs", "scripts/MEDIAPIPE-LICENSE.txt", "ACKNOWLEDGEMENTS.md", "LICENSE.md"],
+  "files": ["src/features/camera-filter/**/*.js", "src/features/camera-filter/**/*.d.ts", "scripts/fetch-vision-assets.mjs", "scripts/MEDIAPIPE-LICENSE.txt", "ACKNOWLEDGEMENTS.md", "LICENSE.md"],
   "scripts": {
     "assets": "node scripts/fetch-vision-assets.mjs",
     "dev": "vite",

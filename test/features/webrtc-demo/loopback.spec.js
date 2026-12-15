@@ -15,8 +15,10 @@ test('peer receives live updates to the existing filtered track', async ({ page 
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/')
-  await page.getByRole('button', { name: 'Preset vide' }).click()
-  await page.getByRole('button', { name: '+ Ajouter' }).click()
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button', { name: 'Réinitialiser la configuration' }).click()
+  await page.getByRole('button', { name: 'Ajouter un filtre' }).click()
+  await page.getByRole('menuitem', { name: 'Courbes' }).click()
   await page.getByRole('button', { name: 'Signal de test' }).click()
   await expect(page.getByText('En direct')).toBeVisible()
   await expect.poll(() => corner(page)).toBeGreaterThan(15)
