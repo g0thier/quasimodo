@@ -76,7 +76,7 @@ h3 { font-size: .82rem; }
   border-color: #7665ad; background: #3a3350;
 }
 .toolbar-picker { position: relative; }
-.filter-picker { border-top: 1px solid var(--border); padding-top: .35rem; }
+.filter-tools { display: grid; gap: .35rem; border-top: 1px solid var(--border); padding-top: .35rem; }
 .grouped-picker > button::after {
   content: ""; position: absolute; bottom: .25rem; right: .25rem;
   border: .18rem solid transparent; border-right-color: var(--quiet); border-bottom-color: var(--quiet);

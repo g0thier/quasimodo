@@ -17,7 +17,7 @@ test('peer receives live updates to the existing filtered track', async ({ page 
   await page.goto('/')
   page.once('dialog', dialog => dialog.accept())
   await page.getByRole('button', { name: 'Réinitialiser la configuration' }).click()
-  await page.getByRole('button', { name: 'Ajouter un filtre' }).click()
+  await page.getByRole('button', { name: 'Ajouter un réglage' }).click()
   await page.getByRole('menuitem', { name: 'Courbes' }).click()
   await page.getByRole('button', { name: 'Signal de test' }).click()
   await expect(page.getByText('En direct')).toBeVisible()

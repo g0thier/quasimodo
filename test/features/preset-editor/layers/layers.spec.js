@@ -9,10 +9,43 @@ async function install(page, layers) {
   })
 }
 
-async function add(page, name) {
-  await page.getByRole('button', { name: 'Ajouter un filtre' }).click()
-  await page.getByRole('menuitem', { name, exact: true }).click()
+async function addFill(page, name) {
+  await page.getByRole('button', { name: 'Remplissage', exact: true }).click()
+  await page.getByRole('menu', { name: 'Remplissage' }).getByRole('menuitem', { name, exact: true }).click()
 }
+
+test('the filter toolbar groups fills and effects and organizes adjustments', async ({ page }) => {
+  await page.goto('/')
+  const toolbar = page.getByRole('navigation', { name: 'Outils de tracé' })
+  const layers = page.getByRole('region', { name: 'Calques' })
+  const effectButton = toolbar.getByRole('button', { name: 'Effets', exact: true })
+  const effects = toolbar.getByRole('menu', { name: 'Effets' })
+  const layerItems = layers.getByRole('listitem')
+  const initialLayerCount = await layerItems.count()
+  await effectButton.click()
+  await expect(layerItems).toHaveCount(initialLayerCount)
+  const choices = effects.getByRole('menuitem')
+  await expect(choices).toHaveCount(2)
+  await expect(choices.first()).toHaveAccessibleName('Flou')
+  await expect(choices.last()).toHaveAccessibleName('Grain')
+  await effects.getByRole('menuitem', { name: 'Grain' }).click()
+  const grainLayers = layers.getByRole('button', { name: 'Grain Image entière' })
+  await expect(grainLayers).toHaveCount(1)
+  await effectButton.click()
+  await expect(effects).toBeVisible()
+  await expect(grainLayers).toHaveCount(1)
+  await page.keyboard.press('Escape')
+
+  const adjustments = toolbar.getByRole('button', { name: 'Ajouter un réglage' })
+  await adjustments.click()
+  const menu = toolbar.getByRole('menu', { name: 'Ajouter un réglage' })
+  await expect(menu.locator('.menu-group')).toHaveText(['Réglages de base', 'Tonalité', 'Couleur', 'Stylisation'])
+  await expect(menu.getByRole('menuitem')).toHaveCount(11)
+  await menu.getByRole('menuitem', { name: 'Courbes' }).click()
+  await effectButton.click()
+  await expect(effects).toBeVisible()
+  await expect(grainLayers).toHaveCount(1)
+})
 
 test('stack order changes the live image and Levels measures its input', async ({ page }) => {
   await page.goto('/')
@@ -64,7 +97,7 @@ test('keyboard mode, Alt duplication and shared selection transforms', async ({ 
   await reset.click()
   await expect(page.locator('.layer-list > li')).toHaveCount(0)
 
-  await add(page, 'Couleur unie')
+  await addFill(page, 'Couleur unie')
   await page.getByRole('button', { name: 'Cadre vidéo', exact: true }).click()
   const rotate = page.getByRole('button', { name: 'Rotation de 90° horaire', exact: true })
   await expect(rotate).toBeDisabled()
@@ -103,7 +136,7 @@ test('keyboard mode, Alt duplication and shared selection transforms', async ({ 
 
 test('gradient stops and direct guide edits commit to the inspector', async ({ page }) => {
   await page.goto('/')
-  await add(page, 'Dégradé')
+  await addFill(page, 'Dégradé')
   await page.getByLabel('Type de dégradé').selectOption('radial')
   await page.getByRole('button', { name: 'Ajouter un point de couleur' }).click()
   await page.getByRole('spinbutton', { name: 'Opacité du point · valeur' }).fill('40')

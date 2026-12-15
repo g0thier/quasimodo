@@ -14,6 +14,13 @@ const tools = [
 
 const groupLabels = { pen: 'Outils de la plume', rectangle: 'Formes' }
 
+const adjustmentSections = {
+  light: 'Réglages de base', color: 'Réglages de base', clarity: 'Réglages de base',
+  levels: 'Tonalité', curve: 'Tonalité', exposure: 'Tonalité',
+  hue: 'Couleur', balance: 'Couleur', monochrome: 'Couleur',
+  invert: 'Stylisation', posterize: 'Stylisation',
+}
+
 export function toolForShortcut(key, shift) {
   return tools.find(tool => tool.key === key && (tool.id === 'anchor' ? shift : key === '+' || !shift))?.id
 }
@@ -116,6 +123,24 @@ function GroupedTools({ group, active, onSelect, canDraw, canEdit }) {
     onSelect={onSelect} onActivate={() => onSelect(current.id, false)} />
 }
 
+function FilterTools({ filters, onAddFilter, disabled }) {
+  function choicesFor(group) {
+    return filters.filter(filter => filter.group === group).map(({ id, label, icon }) => ({ id, label, icon }))
+  }
+
+  const adjustments = choicesFor('Réglages')
+    .map(filter => ({ ...filter, group: adjustmentSections[filter.id] ?? 'Autres réglages' }))
+
+  return <div className="filter-tools" role="group" aria-label="Filtres">
+    <ToolbarMenu id="fill-menu" label="Remplissage" icon="format_paint"
+      choices={choicesFor('Remplissage')} onSelect={onAddFilter} disabled={disabled} />
+    <ToolbarMenu id="effects-menu" label="Effets" icon="blur_on"
+      choices={choicesFor('Effets')} onSelect={onAddFilter} disabled={disabled} />
+    <ToolbarMenu id="adjustment-menu" label="Ajouter un réglage" icon="filter_alt"
+      choices={adjustments} onSelect={onAddFilter} disabled={disabled} />
+  </div>
+}
+
 export function DrawingTools({ active, onSelect, canEdit, canDraw, drawing, filters, onAddFilter, canAddFilter }) {
   return <nav className="drawing-tools" aria-label="Outils de tracé">
     {tools.filter(({ id, toolGroup }) => !toolGroup || id === toolGroup).map(({ id, label, shortcut, icon, toolGroup }) =>
@@ -125,7 +150,6 @@ export function DrawingTools({ active, onSelect, canEdit, canDraw, drawing, filt
           disabled={!canEdit || (id === 'scissors' && drawing)} onClick={() => onSelect(id)}>
           <Icon name={icon} />
         </button>)}
-    <ToolbarMenu id="filter-menu" label="Ajouter un filtre" icon="filter_alt"
-      choices={filters} onSelect={onAddFilter} disabled={!canAddFilter} />
+    <FilterTools filters={filters} onAddFilter={onAddFilter} disabled={!canAddFilter} />
   </nav>
 }
