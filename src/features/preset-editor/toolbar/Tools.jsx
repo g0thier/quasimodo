@@ -3,17 +3,16 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 const tools = [
   { id: 'move', label: 'Déplacer', key: 'v', shortcut: 'V', icon: 'arrow_selector_tool' },
   { id: 'select', label: 'Points', key: 'a', shortcut: 'A', icon: 'near_me' },
-  { id: 'pen', label: 'Plume', key: 'p', shortcut: 'P', icon: 'stylus_fountain_pen', draws: true },
-  { id: 'add-point', label: 'Ajouter un point', key: '+', shortcut: '+', icon: 'add_circle' },
-  { id: 'remove-point', label: 'Supprimer un point', key: '-', shortcut: '−', icon: 'do_not_disturb_on' },
+  { id: 'pen', label: 'Plume', key: 'p', shortcut: 'P', icon: 'stylus_fountain_pen', draws: true, toolGroup: 'pen' },
+  { id: 'add-point', label: 'Ajouter un point', key: '+', shortcut: '+', icon: 'add_circle', toolGroup: 'pen' },
+  { id: 'remove-point', label: 'Supprimer un point', key: '-', shortcut: '−', icon: 'do_not_disturb_on', toolGroup: 'pen' },
   { id: 'scissors', label: 'Couper', key: 'c', shortcut: 'C', icon: 'content_cut' },
-  { id: 'anchor', label: 'Convertir le point', key: 'c', shortcut: '⇧ C', icon: 'network_ping' },
-  { id: 'rectangle', label: 'Rectangle', key: 'm', shortcut: 'M', icon: 'rectangle', draws: true },
-  { id: 'ellipse', label: 'Ellipse', key: 'l', shortcut: 'L', icon: 'circle', draws: true },
+  { id: 'anchor', label: 'Convertir le point', key: 'c', shortcut: '⇧ C', icon: 'network_ping', toolGroup: 'pen' },
+  { id: 'rectangle', label: 'Rectangle', key: 'm', shortcut: 'M', icon: 'rectangle', draws: true, toolGroup: 'rectangle' },
+  { id: 'ellipse', label: 'Ellipse', key: 'l', shortcut: 'L', icon: 'circle', draws: true, toolGroup: 'rectangle' },
 ]
 
-const penIds = ['pen', 'add-point', 'remove-point', 'anchor']
-const penTools = tools.filter(tool => penIds.includes(tool.id))
+const groupLabels = { pen: 'Outils de la plume', rectangle: 'Formes' }
 
 export function toolForShortcut(key, shift) {
   return tools.find(tool => tool.key === key && (tool.id === 'anchor' ? shift : key === '+' || !shift))?.id
@@ -23,7 +22,7 @@ export function Icon({ name }) {
   return <span className="material-icon" aria-hidden="true" translate="no">{name}</span>
 }
 
-function ToolbarMenu({ id, label, icon, title = label, choices, onSelect, disabled, selected, active, onActivate }) {
+function ToolbarMenu({ id, label, icon, title = label, menuLabel = label, choices, onSelect, disabled, selected, active, onActivate }) {
   const [open, setOpen] = useState(false)
   const root = useRef(null)
   const trigger = useRef(null)
@@ -81,7 +80,7 @@ function ToolbarMenu({ id, label, icon, title = label, choices, onSelect, disabl
     else onActivate()
   }
 
-  return <div className={`toolbar-picker ${grouped ? 'pen-picker' : 'filter-picker'}`} ref={root} onKeyDown={keydown} onBlur={event => {
+  return <div className={`toolbar-picker ${grouped ? 'grouped-picker' : 'filter-picker'}`} ref={root} onKeyDown={keydown} onBlur={event => {
     if (open && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
   }}>
     <button type="button" aria-label={label} title={title} aria-haspopup="menu" aria-pressed={active}
@@ -89,7 +88,7 @@ function ToolbarMenu({ id, label, icon, title = label, choices, onSelect, disabl
       disabled={disabled} ref={trigger} onClick={click} onContextMenu={grouped ? event => { event.preventDefault(); setOpen(true) } : undefined}>
       <Icon name={icon} />
     </button>
-    {open && <div className="toolbar-menu" id={id} role="menu" aria-label={grouped ? 'Outils de la plume' : label} ref={menu}>
+    {open && <div className="toolbar-menu" id={id} role="menu" aria-label={menuLabel} ref={menu}>
       {choices.map((choice, index) => <Fragment key={choice.id}>
         {choice.group && choice.group !== choices[index - 1]?.group && <div role="presentation" className="menu-group">{choice.group}</div>}
         <button type="button" role={grouped ? 'menuitemradio' : 'menuitem'}
@@ -101,25 +100,31 @@ function ToolbarMenu({ id, label, icon, title = label, choices, onSelect, disabl
   </div>
 }
 
-export function DrawingTools({ active, onSelect, canEdit, canDraw, drawing, filters, onAddFilter, canAddFilter }) {
-  const [lastPen, setLastPen] = useState('pen')
-  const activePen = penIds.includes(active) ? active : null
+function GroupedTools({ group, active, onSelect, canDraw, canEdit }) {
+  const choices = tools.filter(tool => tool.toolGroup === group)
+  const activeTool = choices.find(tool => tool.id === active)
+  const [lastTool, setLastTool] = useState(choices[0])
   useEffect(() => {
-    if (activePen) setLastPen(activePen)
-  }, [activePen])
-  const current = penTools.find(tool => tool.id === (canEdit ? activePen ?? lastPen : 'pen'))
+    if (activeTool) setLastTool(activeTool)
+  }, [activeTool])
+  const preferred = activeTool ?? lastTool
+  const current = canEdit || preferred.draws ? preferred : choices[0]
+  return <ToolbarMenu id={`${group}-menu`} label={current.label} icon={current.icon} menuLabel={groupLabels[group]}
+    title={`${current.label} (${current.shortcut}) · Clic droit ou second clic pour choisir un outil`}
+    selected={current.id} active={activeTool === current} disabled={!canDraw}
+    choices={choices.map(tool => ({ ...tool, disabled: !tool.draws && !canEdit }))}
+    onSelect={onSelect} onActivate={() => onSelect(current.id, false)} />
+}
 
+export function DrawingTools({ active, onSelect, canEdit, canDraw, drawing, filters, onAddFilter, canAddFilter }) {
   return <nav className="drawing-tools" aria-label="Outils de tracé">
-    {tools.filter(tool => !penIds.includes(tool.id) || tool.id === 'pen').map(({ id, label, shortcut, icon, draws }) =>
-      id === 'pen' ? <ToolbarMenu key={id} id="pen-menu" label={current.label} icon={current.icon}
-        title={`${current.label} (${current.shortcut}) · Clic droit ou second clic pour choisir un outil`}
-        selected={current.id} active={activePen === current.id} disabled={!canDraw}
-        choices={penTools.map(tool => ({ ...tool, disabled: !tool.draws && !canEdit }))}
-        onSelect={onSelect} onActivate={() => onSelect(current.id, false)} /> : <button key={id} type="button"
-      aria-label={label} title={`${label} (${shortcut})`} aria-pressed={active === id}
-      disabled={draws ? !canDraw : !canEdit || (id === 'scissors' && drawing)} onClick={() => onSelect(id)}>
-      <Icon name={icon} />
-    </button>)}
+    {tools.filter(({ id, toolGroup }) => !toolGroup || id === toolGroup).map(({ id, label, shortcut, icon, toolGroup }) =>
+      toolGroup ? <GroupedTools key={id} group={toolGroup} active={active} onSelect={onSelect} canDraw={canDraw} canEdit={canEdit} />
+        : <button key={id} type="button"
+          aria-label={label} title={`${label} (${shortcut})`} aria-pressed={active === id}
+          disabled={!canEdit || (id === 'scissors' && drawing)} onClick={() => onSelect(id)}>
+          <Icon name={icon} />
+        </button>)}
     <ToolbarMenu id="filter-menu" label="Ajouter un filtre" icon="filter_alt"
       choices={filters} onSelect={onAddFilter} disabled={!canAddFilter} />
   </nav>

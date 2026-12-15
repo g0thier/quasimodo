@@ -305,25 +305,14 @@ export function App() {
     }
   }
 
-  function anchor(value) {
-    if (!savedMask || savedMask.anchor === value) return
-    setBoardChoice(null)
+  function changeTarget(target, anchor) {
+    if (target === stored.target && anchor === savedMask?.anchor) return
     setNode(null)
-    const patch = { mask: reanchorMask(savedMask, value) }
-    if (stored.effect === 'gradient') {
-      patch.start = transformPoint(stored.start, referenceFrame, value === 'face')
-      patch.end = transformPoint(stored.end, referenceFrame, value === 'face')
-    }
-    change(patch)
-  }
-
-  function changeTarget(target) {
-    setNode(null)
-    if (target === 'mask' && stored.mask) setBoardChoice(null)
-    const mask = target === 'mask' ? stored.mask ?? createReferenceMask(referenceMode) : null
-    const patch = mask ? { target, mask } : { target, mask: undefined }
-    if (stored.effect === 'gradient' && target !== 'mask') setBoardChoice('frame')
-    const toFace = mask?.anchor === 'face'
+    if (target === 'mask') setBoardChoice(null)
+    else if (stored.effect === 'gradient') setBoardChoice('frame')
+    const patch = { target, mask: undefined }
+    if (target === 'mask') patch.mask = savedMask ? reanchorMask(savedMask, anchor) : createReferenceMask(anchor)
+    const toFace = patch.mask?.anchor === 'face'
     const fromFace = savedMask?.anchor === 'face'
     if (stored.effect === 'gradient' && toFace !== fromFace) {
       patch.start = transformPoint(stored.start, referenceFrame, toFace)
@@ -516,7 +505,7 @@ export function App() {
 
         {layer && <Inspector key={layer.id} layer={layer} onChange={change} onTarget={changeTarget}
           onPreview={value => transient({ id: layer.id, value })} onCancel={() => transient(null)}
-          drawing={drawing} onAnchor={anchor} gradientFrame={gradientFrame}
+          drawing={drawing} gradientFrame={gradientFrame}
           gradientDimensions={gradientFrame ? referenceSize : dimensions} histogram={histogram?.id === layer.id ? histogram.bins : undefined} />}
 
       </aside>

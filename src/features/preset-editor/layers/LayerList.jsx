@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { layerTypes } from '../../camera-filter/filters/index.js'
 import { Icon } from '../toolbar/Tools.jsx'
-import { targets } from './Inspector.jsx'
+import { getLayerTarget } from './targets.js'
 
 export function LayerList({ layers, selected, onSelect, onRemove, onReorder }) {
   const [drag, setDrag] = useState(null)
@@ -44,7 +44,7 @@ export function LayerList({ layers, selected, onSelect, onRemove, onReorder }) {
               }
             }}>
             <span className="layer-icon"><Icon name={layerTypes[layer.effect].icon} /></span>
-            <span>{layerTypes[layer.effect].label}<small>{targets[layer.target]}{layer.enabled ? '' : ' · désactivé'}</small></span>
+            <span>{layerTypes[layer.effect].label}<small>{getLayerTarget(layer).label}{layer.enabled ? '' : ' · désactivé'}</small></span>
           </button>
           {layer.id === selected && <div className="layer-actions">
             <button type="button" aria-label="Supprimer le calque" onClick={() => onRemove(layer.id)}><Icon name="close" /></button>
