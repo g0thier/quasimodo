@@ -5,7 +5,6 @@ const corners = [[0.36, 0.34], [0.64, 0.34], [0.64, 0.66], [0.36, 0.66]]
 export function defaultMask() {
   return {
     anchor: 'frame',
-    feather: 0.035,
     contours: [corners.map(at => ({ at: [...at], in: [0, 0], out: [0, 0] }))],
   }
 }

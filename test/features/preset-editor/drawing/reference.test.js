@@ -22,7 +22,7 @@ test('switching mask anchors preserves normalized geometry and valid v1 presets'
     }
   }
   const preset = { version: 1, name: 'Face mask', layers: [
-    { id: 'test', target: 'mask', effect: 'blur', opacity: 1, enabled: true, radius: 8, mask: face },
+    { id: 'test', target: 'mask', effect: 'blur', opacity: 1, enabled: true, radius: 8, edgeWidth: 0, edgeMode: 'centered', mask: face },
   ] }
   assert.deepEqual(parsePreset(JSON.stringify(preset)), preset)
 })

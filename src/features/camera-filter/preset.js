@@ -1,13 +1,12 @@
 import { contourPointLimit } from './geometry.js'
 import { defaultSettings, layerTypes, parseSettings } from './filters/index.js'
+import { edgeModes, edgeWidthControl } from './filters/controls.js'
 import { invalid, number, pair, requireFlag } from './filters/validation.js'
-
-const ranges = { opacity: [0, 1], feather: [0, 0.2] }
 
 export function newLayer(effect = 'curve') {
   if (!Object.hasOwn(layerTypes, effect)) invalid('layer.effect')
   return {
-    id: crypto.randomUUID(), effect, enabled: true, opacity: 1, target: 'frame',
+    id: crypto.randomUUID(), effect, enabled: true, opacity: 1, edgeWidth: 0, edgeMode: 'centered', target: 'frame',
     ...defaultSettings(effect),
   }
 }
@@ -20,7 +19,6 @@ function parseMask(mask) {
       openContours.some(index => !Number.isInteger(index) || index < 0 || index >= contours.length)) invalid('mask.openContours')
   return {
     anchor,
-    feather: number(mask.feather, ranges.feather, 'mask.feather'),
     contours: contours.map(points => {
       if (!Array.isArray(points) || points.length < 2 || points.length > contourPointLimit) invalid('mask.contour')
       return points.map(point => ({
@@ -44,12 +42,16 @@ export function parsePreset(input) {
     ids.add(layer.id)
     const { id, effect, target } = layer
     if (!['frame', 'person', 'background', 'mask'].includes(target)) invalid('layer.target')
+    const edgeMode = layer.edgeMode === 'none' ? 'centered' : layer.edgeMode ?? 'centered'
+    if (typeof edgeMode !== 'string' || !Object.hasOwn(edgeModes, edgeMode)) invalid('layer.edgeMode')
     const result = {
       id, effect, target,
       enabled: requireFlag(layer.enabled, 'layer.enabled'),
-      opacity: number(layer.opacity, ranges.opacity, 'layer.opacity'),
+      opacity: number(layer.opacity, [0, 1], 'layer.opacity'),
+      edgeMode,
+      edgeWidth: number(layer.edgeMode === 'none' ? 0 : layer.edgeWidth ?? 0,
+        [edgeWidthControl.min, edgeWidthControl.max], 'layer.edgeWidth'),
     }
-    if (layer.blur !== undefined && effect !== 'blur') result.blur = number(layer.blur, [0, 32], 'layer.blur')
     if (target === 'mask') result.mask = parseMask(layer.mask)
     return { ...result, ...parseSettings(layer) }
   })
@@ -64,16 +66,16 @@ const oval = [
   { at: [0, 1.22], in: [0.46, 0], out: [-0.46, 0] },
   { at: [-0.83, 0.34], in: [0, 0.49], out: [0, -0.49] },
 ]
-const faceMask = { anchor: 'face', feather: 0.13, contours: [oval] }
+const faceMask = { anchor: 'face', contours: [oval] }
 
 export const lightPreset = {
   version: 1,
   name: 'Lumière douce',
   layers: [
-    { id: 'warmth', effect: 'color', target: 'mask', mask: faceMask, enabled: true, opacity: 0.45,
+    { id: 'warmth', effect: 'color', target: 'mask', mask: faceMask, enabled: true, opacity: 0.45, edgeWidth: 0, edgeMode: 'centered',
       ...defaultSettings('color'), temperature: 27, shadows: true },
-    { id: 'shadows', effect: 'curve', target: 'mask', mask: faceMask, enabled: true, opacity: 0.58,
+    { id: 'shadows', effect: 'curve', target: 'mask', mask: faceMask, enabled: true, opacity: 0.58, edgeWidth: 0, edgeMode: 'centered',
       ...defaultSettings('curve'), points: [[0, 0], [0.2, 0.29], [0.52, 0.58], [0.83, 0.84], [1, 1]] },
-    { id: 'background', effect: 'blur', target: 'background', enabled: true, opacity: 1, radius: 16 },
+    { id: 'background', effect: 'blur', target: 'background', enabled: true, opacity: 1, edgeWidth: 0, edgeMode: 'centered', radius: 16 },
   ],
 }

@@ -117,7 +117,9 @@ h3 { font-size: .82rem; }
 .hint { font-size: .76rem; line-height: 1.5; color: var(--quiet); margin-top: .6rem; }
 .mask-targets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .35rem; }
 .mask-targets button { display: grid; place-items: center; min-height: 36px; padding: 0; --icon-size: 21px; }
-.mask-controls { margin-top: .85rem; border-top: 1px solid var(--border); padding-top: .75rem; }
+.edge-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem; }
+.edge-modes button { padding: .42rem .15rem; font-size: .75rem; }
+.layer-properties:not(:empty) { margin-top: .85rem; border-top: 1px solid var(--border); padding-top: .75rem; }
 .pane-header {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
   gap: .5rem; min-height: 69px; padding: .62rem 1rem; border-bottom: 1px solid var(--border); background: #20222b;

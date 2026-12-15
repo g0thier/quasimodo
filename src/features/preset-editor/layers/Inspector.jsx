@@ -1,4 +1,5 @@
 import { layerTypes } from '../../camera-filter/filters/index.js'
+import { edgeModes, edgeWidthControl } from '../../camera-filter/filters/controls.js'
 import { NumericFields, ValueControl } from '../Controls.jsx'
 import { Icon } from '../toolbar/Tools.jsx'
 import { getLayerTarget, layerTargets } from './targets.js'
@@ -10,7 +11,8 @@ import { SolidProperties } from '../../camera-filter/filters/solid/Properties.js
 
 function LayerProperties({ layer, onChange, onPreview, onCancel, histogram, gradientFrame, gradientDimensions }) {
   switch (layer.effect) {
-    case 'blur': return null
+    case 'blur': return <ValueControl {...layerTypes.blur.fields.radius} value={layer.radius} unit="px"
+      onChange={radius => onChange({ radius })} />
     case 'solid': return <SolidProperties layer={layer} onChange={onChange} />
     case 'gradient': return <GradientProperties layer={layer} onChange={onChange} onPreview={onPreview} onCancel={onCancel}
       frame={gradientFrame} dimensions={gradientDimensions} />
@@ -49,16 +51,17 @@ export function Inspector({ layer, onChange, onPreview, onCancel, onTarget, draw
       </div>
       <ValueControl label="Opacité" value={Math.round(layer.opacity * 100)} min={0} max={100} unit="%"
         onChange={opacity => onChange({ opacity: opacity / 100 })} />
-      {(layer.target !== 'mask' || layer.effect === 'blur') &&
-        <ValueControl label={layer.target === 'mask' ? 'Rayon' : 'flou'}
-          value={(layer.effect === 'blur' ? layer.radius : layer.blur) ?? 0} min={0} max={32} unit="px"
-          onChange={value => onChange(layer.effect === 'blur' ? { radius: value } : { blur: value })} />}
-      {layer.target === 'mask' && <div className="mask-controls">
-        <ValueControl label="Bord progressif" value={Math.round(layer.mask.feather * 100)} min={0} max={20} unit="%"
-          onChange={feather => onChange({ mask: { ...layer.mask, feather: feather / 100 } })} disabled={drawing} />
-      </div>}
-      <LayerProperties layer={layer} onChange={onChange} onPreview={onPreview} onCancel={onCancel} histogram={histogram}
-        gradientFrame={gradientFrame} gradientDimensions={gradientDimensions} />
+      <ValueControl {...edgeWidthControl} value={layer.edgeWidth} unit="px"
+        disabled={layer.target === 'frame'} onChange={edgeWidth => onChange({ edgeWidth })} />
+      <div className="edge-modes" role="group" aria-label="Position du bord progressif">
+        {Object.entries(edgeModes).map(([edgeMode, { label }]) =>
+          <button key={edgeMode} type="button" aria-pressed={layer.edgeMode === edgeMode}
+            disabled={layer.target === 'frame'} onClick={() => onChange({ edgeMode })}>{label}</button>)}
+      </div>
+      <div className="layer-properties">
+        <LayerProperties layer={layer} onChange={onChange} onPreview={onPreview} onCancel={onCancel} histogram={histogram}
+          gradientFrame={gradientFrame} gradientDimensions={gradientDimensions} />
+      </div>
     </div>
   </section>
 }

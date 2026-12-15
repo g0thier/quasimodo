@@ -154,7 +154,69 @@ test('gradient stops and direct guide edits commit to the inspector', async ({ p
   await expect(page.getByRole('spinbutton', { name: 'Angle · valeur' })).not.toHaveValue('0')
 })
 
-test('layer blur softens grain on the whole image and is suspended on a Bézier mask', async ({ page }) => {
+test('Gaussian feathering gives a smooth centered ramp on a slanted edge', async ({ page }) => {
+  await page.goto('/')
+  const contours = [[[0.31, 0.2], [0.8, 0.2], [0.8, 0.8], [0.49, 0.8]]
+    .map(at => ({ at, in: [0, 0], out: [0, 0] }))]
+  await install(page, [
+    { id: 'invert', effect: 'invert', target: 'mask', mask: { anchor: 'frame', contours } },
+    { id: 'black', effect: 'solid', rgb: [0, 0, 0] },
+  ])
+  await page.getByRole('button', { name: 'Signal de test' }).click()
+  const edge = page.getByRole('spinbutton', { name: 'Bord progressif · valeur' })
+  const modes = page.getByRole('group', { name: 'Position du bord progressif' })
+  const centered = modes.getByRole('button', { name: 'Centré', exact: true })
+  const inside = modes.getByRole('button', { name: 'Intérieur', exact: true })
+  const outside = modes.getByRole('button', { name: 'Extérieur', exact: true })
+  await expect(centered).toHaveAttribute('aria-pressed', 'true')
+  const sample = () => page.getByLabel('Flux vidéo').evaluate(video => {
+    if (video.readyState < 2) return null
+    const canvas = document.createElement('canvas')
+    canvas.width = 97
+    canvas.height = 1
+    const context = canvas.getContext('2d')
+    context.drawImage(video, Math.floor(video.videoWidth * 0.4) - 48, Math.floor(video.videoHeight / 2),
+      canvas.width, 1, 0, 0, canvas.width, 1)
+    const { data } = context.getImageData(0, 0, canvas.width, 1)
+    return Array.from({ length: canvas.width }, (_, index) => data[index * 4])
+  })
+  const endpoints = async () => {
+    const row = await sample()
+    return row && [row[0], row.at(-1)]
+  }
+  await expect.poll(endpoints).toEqual([0, 255])
+  await edge.fill('96')
+  await expect.poll(async () => (await sample())?.[48]).toBeGreaterThan(115)
+  await expect.poll(async () => (await sample())?.[48]).toBeLessThan(140)
+  const row = await sample()
+  const middle = row.slice(24, 73)
+  const steps = middle.slice(1).map((value, index) => value - middle[index])
+  expect(Math.min(...steps)).toBeGreaterThanOrEqual(-1)
+  expect(Math.max(...steps)).toBeLessThan(7)
+  expect(new Set(middle).size).toBeGreaterThan(35)
+
+  await inside.click()
+  await expect(inside).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(async () => (await sample())?.[24]).toBe(0)
+  await expect.poll(async () => (await sample())?.[72]).toBeLessThan(row[72] - 20)
+  await outside.click()
+  await expect(outside).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(async () => (await sample())?.[72]).toBe(255)
+  await expect.poll(async () => (await sample())?.[24]).toBeGreaterThan(row[24] + 20)
+  await expect(edge).toHaveValue('96')
+
+  await centered.click()
+  await page.getByRole('spinbutton', { name: 'Opacité · valeur' }).fill('50')
+  await expect.poll(async () => (await sample())?.[48]).toBeLessThan(72)
+  await expect.poll(async () => (await sample())?.[48]).toBeGreaterThan(56)
+  await edge.fill('0')
+  await expect.poll(async () => (await endpoints())?.[0]).toBe(0)
+  await page.getByRole('button', { name: 'Couleur unie Image entière', exact: true }).click()
+  await expect(edge).toBeDisabled()
+  await expect(outside).toBeDisabled()
+})
+
+test('only the Blur filter shows a radius control and softens the grain', async ({ page }) => {
   await page.goto('/')
   await install(page, [
     { id: 'grain', effect: 'grain', size: 25, roughness: 50, amount: 0 },
@@ -179,10 +241,8 @@ test('layer blur softens grain on the whole image and is suspended on a Bézier 
   })
   await expect.poll(variation).toBe(0)
   await page.getByRole('spinbutton', { name: 'Quantité · valeur' }).fill('90')
-  await expect.poll(variation).toBeGreaterThan(8)
-  const blur = page.getByRole('spinbutton', { name: 'flou · valeur' })
-  await blur.fill('32')
-  await expect.poll(variation).toBeLessThan(2)
+  const blurControl = page.getByRole('spinbutton', { name: /^(flou|rayon) · valeur$/i })
+  await expect(blurControl).toHaveCount(0)
 
   const target = page.getByRole('group', { name: 'Appliquer à' })
   const frame = target.getByRole('button', { name: 'Image entière' })
@@ -192,12 +252,20 @@ test('layer blur softens grain on the whole image and is suspended on a Bézier 
   await expect(page.getByRole('slider', { name: 'Opacité', exact: true })).toHaveValue('100')
   await fixed.click()
   await expect(fixed).toHaveAttribute('aria-pressed', 'true')
-  await expect(blur).toHaveCount(0)
-  await expect(page.getByRole('slider', { name: 'Bord progressif' })).toBeVisible()
+  await expect(blurControl).toHaveCount(0)
+  await expect(page.getByRole('slider', { name: 'Bord progressif' })).toBeEnabled()
   await expect.poll(variation).toBeGreaterThan(8)
   await frame.click()
-  await expect(blur).toHaveValue('32')
+  await expect.poll(variation).toBeGreaterThan(8)
+
+  await page.getByRole('button', { name: 'Effets', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Flou', exact: true }).click()
+  const radius = page.getByRole('spinbutton', { name: 'Rayon · valeur', exact: true })
+  await expect(radius).toHaveValue('10')
+  await radius.fill('32')
   await expect.poll(variation).toBeLessThan(2)
+  await fixed.click()
+  await expect(radius).toHaveValue('32')
 })
 
 test('preset controls are in the top bar and deleting the last contour keeps the layer', async ({ page }) => {

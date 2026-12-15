@@ -107,7 +107,7 @@ test('a Bézier mask limits the tone correction to its region', async ({ page })
       version: 1, name: 'Masque',
       layers: [{ id: 'mask', effect: 'curve', target: 'mask', enabled: true, opacity: 1,
         points: [[0, 0.65], [1, 1]],
-        mask: { anchor: 'frame', feather: 0.025,
+        mask: { anchor: 'frame',
           contours: [[[0.10, 0.2], [0.32, 0.2], [0.32, 0.55], [0.1, 0.55]]
             .map(at => ({ at, in: [0, 0], out: [0, 0] }))] },
       }],
@@ -336,7 +336,7 @@ test('opposite-winding contours apply one correction across their union', async 
       version: 1, name: 'Masque multizone',
       layers: [{ id: 'mask', effect: 'curve', target: 'mask', enabled: true, opacity: 1,
         points: [[0, 0.32], [1, 1]],
-        mask: { anchor: 'frame', feather: 0.02, contours: [box(0.04, 0.21), box(0.15, 0.27).reverse()] },
+        mask: { anchor: 'frame', contours: [box(0.04, 0.21), box(0.15, 0.27).reverse()] },
       }],
     })),
   })
@@ -356,7 +356,7 @@ test('scissors open a closed Bézier path, split it at a second cut and undo bot
     buffer: Buffer.from(JSON.stringify({
       version: 1, name: 'Rectangle',
       layers: [{ id: 'fill', effect: 'solid', target: 'mask', enabled: true, opacity: 1,
-        mask: { anchor: 'frame', feather: 0, contours: [[[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]]
+        mask: { anchor: 'frame', contours: [[[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]]
           .map(at => ({ at, in: [0, 0], out: [0, 0] }))] } }],
     })),
   })
@@ -400,7 +400,7 @@ test('the pen resumes either endpoint of an open contour and closes it in place'
     buffer: Buffer.from(JSON.stringify({
       version: 1, name: 'Open',
       layers: [{ id: 'fill', effect: 'solid', target: 'mask', enabled: true, opacity: 1,
-        mask: { anchor: 'frame', feather: 0, openContours: [1],
+        mask: { anchor: 'frame', openContours: [1],
           contours: [[[0.05, 0.05], [0.17, 0.05], [0.08, 0.25]].map(node),
             [[0.7, 0.3], [0.35, 0.28], [0.33, 0.75]].map(node)] } }],
     })),

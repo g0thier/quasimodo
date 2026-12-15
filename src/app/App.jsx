@@ -64,7 +64,7 @@ export function App() {
   const draft = draftPreview ?? draftHistory?.present ?? null
   const undoStack = draftHistory ?? history
   const drawing = draft !== null
-  const baseMask = savedMask ?? { anchor: referenceMode, feather: 0.035, contours: [] }
+  const baseMask = savedMask ?? { anchor: referenceMode, contours: [] }
   const draftIndex = resumedContour ?? baseMask.contours.length
   const draftMask = drawing && draft.length >= 2
     ? spliceContours(baseMask, draftIndex, Number(resumedContour !== null),

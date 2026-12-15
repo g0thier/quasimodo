@@ -23,7 +23,7 @@ Quasimodo is a browser studio for designing live video-call filters. Draw on the
 
 ## 🎯 Objective of the project
 
-Create natural-looking local camera corrections for video calls with tone curves, hue, saturation, warmth, blur, and feathered Bézier masks. Target the whole frame, person, background, or a custom region fixed in the frame or anchored to the face. Preview the original, filtered output, and received video from a local WebRTC pair.
+Create natural-looking local camera corrections for video calls with tone curves, hue, saturation, warmth, blur, and Bézier masks. Target the whole frame, person, background, or a custom region fixed in the frame or anchored to the face. Preview the original, filtered output, and received video from a local WebRTC pair.
 
 ## 👥 Target audience
 
@@ -97,7 +97,7 @@ filter.dispose()
 input.getTracks().forEach(track => track.stop())
 ```
 
-A preset has `version: 1`, a `name`, and a `layers` array in panel order, with the topmost layer first. Each layer has an ID, enabled state, opacity, target, and effect settings. Layers targeting the whole image, person, or background can use the `blur` setting to soften their output. Each Bézier mask uses `contours`, an array of Bézier paths. An optional `openContours` array lists the zero-based indices of open paths. Their fills close straight between endpoints for the mask. Each contour is an array of nodes with a position and two handle offsets. Contours share the layer’s mask anchor and feather, and their regions are combined before the effect is applied. A mask with no contours leaves the layer in the stack without affecting the image. Frame coordinates are normalized to the image. Face coordinates use the center and angle of the eyes, with one unit equal to the distance between them. Treat the JSON exported from the studio as the reference format. `parsePreset()` accepts a JSON string or object and throws if the input is invalid.
+A preset has `version: 1`, a `name`, and a `layers` array in panel order, with the topmost layer first. Each layer has an ID, enabled state, opacity, target, and effect settings. The optional `edgeWidth` setting controls Gaussian feathering in video pixels. Set `edgeMode` to `outside`, `centered`, or `inside` to position the transition. The default is `centered`. A Blur layer sets the blur radius for its target. Each Bézier mask uses `contours`, an array of Bézier paths. An optional `openContours` array lists the zero-based indices of open paths. Their fills close straight between endpoints for the mask. Each contour is an array of nodes with a position and two handle offsets. Contours share the layer’s mask anchor, and their regions are combined before the effect is applied. A mask with no contours leaves the layer in the stack without affecting the image. Frame coordinates are normalized to the image. Face coordinates use the center and angle of the eyes, with one unit equal to the distance between them. Treat the JSON exported from the studio as the reference format. `parsePreset()` accepts a JSON string or object and throws if the input is invalid.
 
 To build the static editor after fetching the assets, run `pnpm build`. Run `pnpm test` for unit tests. Install browser test builds with `pnpm exec playwright install firefox webkit` and run `pnpm test:browser`. The Chrome project uses the installed Google Chrome.
 

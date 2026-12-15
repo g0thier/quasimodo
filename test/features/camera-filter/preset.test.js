@@ -24,11 +24,13 @@ test('v1 round trips a multizone mask and rejects the construction-era points fi
   assert.throws(() => parsePreset(preset), /mask.contours/)
 })
 
-test('v1 preserves a layer with blur after its last contour is removed', () => {
+test('v1 preserves an empty mask and ignores retired blur and feather settings', () => {
   const preset = structuredClone(lightPreset)
-  preset.layers[0].blur = 16
   preset.layers[0].mask.contours = []
-  assert.deepEqual(parsePreset(JSON.stringify(preset)), preset)
+  const legacy = structuredClone(preset)
+  legacy.layers[0].blur = 16
+  legacy.layers[0].mask.feather = 0.13
+  assert.deepEqual(parsePreset(JSON.stringify(legacy)), preset)
 })
 
 test('v1 stores open paths and rejects references to missing paths', () => {

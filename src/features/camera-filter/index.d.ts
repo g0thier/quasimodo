@@ -12,7 +12,6 @@ export interface BezierNode {
 
 export interface Mask {
   anchor: 'frame' | 'face'
-  feather: number
   contours: BezierNode[][]
   openContours?: number[]
 }
@@ -56,7 +55,13 @@ type Effect =
   | { effect: 'invert' }
   | { effect: 'posterize'; levels: number }
 
-export type Layer = { id: string; enabled: boolean; opacity: number; blur?: number } & Target & Effect
+export type Layer = {
+  id: string
+  enabled: boolean
+  opacity: number
+  edgeWidth?: number
+  edgeMode?: 'outside' | 'centered' | 'inside'
+} & Target & Effect
 
 export interface Preset {
   version: 1
