@@ -54,12 +54,14 @@ test('camera denial leaves the studio ready to start again', async ({ page }) =>
 
 test('segmentation recovers from startup and falls back to full blur when the model is missing', async ({ page }) => {
   await page.goto('/')
+  const weights = page.waitForResponse(response => response.url().endsWith('/longpipe-medium.bin') && response.ok())
   await page.getByRole('button', { name: 'Signal de test' }).click()
   await expect(page.getByText('En direct')).toBeVisible()
+  await weights
   await expect.poll(() => corner(page)).toBeGreaterThan(15)
   await expect(page.getByText(/Segmentation en attente/)).toHaveCount(0, { timeout: 14_000 })
 
-  await page.route('**/person.tflite', route => route.abort())
+  await page.route('**/longpipe-medium.bin', route => route.abort())
   await page.reload()
   await page.getByRole('button', { name: 'Signal de test' }).click()
   await expect(page.getByText('Segmentation en attente · flou sur toute l’image.')).toBeVisible()

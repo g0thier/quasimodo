@@ -1,15 +1,17 @@
-import { createVisionTasks } from './vision-tasks.js'
+import { createFaceTask } from './vision-tasks.js'
+import { createPersonSegmenter } from './person-segmenter.js'
 
 export function createVision(assetBase, report, createWorker) {
-  const tasks = createVisionTasks(assetBase, () => document.createElement('canvas'),
+  const faceTask = createFaceTask(assetBase, () => document.createElement('canvas'),
     () => import('@mediapipe/tasks-vision'))
-  const periods = { face: 100, person: 142 }
-  const next = { face: 0, person: 0 }
+  let nextFace = 0
+  let nextPerson = 0
   let worker
   let pending
-  let busy = false
+  let faceBusy = false
   let closed = false
-  let last
+  let personSegmenter
+  let personBusy = false
   const canvas = document.createElement('canvas')
   const context = canvas.getContext('2d', { alpha: false })
 
@@ -33,7 +35,7 @@ export function createVision(assetBase, report, createWorker) {
     }
   }
 
-  async function detect(kind, time) {
+  async function detectFace(time) {
     if (worker) {
       let timer
       try {
@@ -41,13 +43,13 @@ export function createVision(assetBase, report, createWorker) {
         if (!worker || closed) {
           image.close()
           if (closed) return null
-          return await tasks.detect(kind, canvas, time)
+          return await faceTask.detect(canvas, time)
         }
         return await new Promise((resolve, reject) => {
           pending = (error, result) => error ? reject(new Error(error)) : resolve(result)
           timer = setTimeout(() => disableWorker('Délai de réponse dépassé'), 6000)
           try {
-            worker.postMessage({ kind, image, time }, [image])
+            worker.postMessage({ kind: 'face', image, time }, [image])
           } catch (error) {
             image.close()
             reject(error)
@@ -60,35 +62,51 @@ export function createVision(assetBase, report, createWorker) {
         pending = undefined
       }
     }
-    return closed ? null : tasks.detect(kind, canvas, time)
+    return closed ? null : faceTask.detect(canvas, time)
+  }
+
+  async function detectPerson(video, now) {
+    personBusy = true
+    nextPerson = now + 50
+    try {
+      personSegmenter ??= createPersonSegmenter(assetBase)
+      const result = await personSegmenter.detect(video)
+      if (!closed) report('person', result)
+    } catch (error) {
+      nextPerson = performance.now() + 2000
+      if (!closed) report('person', null, error.message)
+    } finally {
+      personBusy = false
+    }
   }
 
   return {
     tick(video, wanted, now) {
-      if (busy || closed) return
-      const available = Object.keys(periods).filter(kind => wanted[kind] && now >= next[kind])
-      const kind = available.find(candidate => candidate !== last) ?? available[0]
-      if (!kind) return
-      next[kind] = now + periods[kind]
-      last = kind
+      if (closed) return
+      if (wanted.person && !personBusy && now >= nextPerson) {
+        void detectPerson(video, now)
+      }
+      if (!wanted.face || faceBusy || now < nextFace) return
+      nextFace = now + 100
       const scale = Math.min(1, 320 / Math.max(video.videoWidth, video.videoHeight))
       canvas.width = Math.round(video.videoWidth * scale)
       canvas.height = Math.round(video.videoHeight * scale)
       if (!context || !canvas.width || !canvas.height) return
       context.drawImage(video, 0, 0, canvas.width, canvas.height)
-      busy = true
+      faceBusy = true
 
-      void detect(kind, now).then(result => {
-        if (!closed) report(kind, result)
+      void detectFace(now).then(result => {
+        if (!closed) report('face', result)
       }, error => {
-        next[kind] = performance.now() + 2000
-        if (!closed) report(kind, null, error.message)
-      }).finally(() => { busy = false })
+        nextFace = performance.now() + 2000
+        if (!closed) report('face', null, error.message)
+      }).finally(() => { faceBusy = false })
     },
     dispose() {
       closed = true
+      personSegmenter?.dispose()
       disableWorker('Vision arrêtée')
-      void tasks.close()
+      void faceTask.close()
     },
   }
 }

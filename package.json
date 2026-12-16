@@ -9,8 +9,19 @@
     "types": "./src/features/camera-filter/index.d.ts",
     "default": "./src/features/camera-filter/index.js"
   },
-  "bin": { "quasimodo-assets": "./scripts/fetch-vision-assets.mjs" },
-  "files": ["src/features/camera-filter/**/*.js", "src/features/camera-filter/**/*.d.ts", "scripts/fetch-vision-assets.mjs", "scripts/MEDIAPIPE-LICENSE.txt", "ACKNOWLEDGEMENTS.md", "LICENSE.md"],
+  "bin": {
+    "quasimodo-assets": "./scripts/fetch-vision-assets.mjs"
+  },
+  "files": [
+    "src/features/camera-filter/**/*.js",
+    "src/features/camera-filter/**/*.d.ts",
+    "scripts/fetch-vision-assets.mjs",
+    "scripts/MEDIAPIPE-LICENSE.txt",
+    "scripts/LONGPIPE-LICENSE.txt",
+    "scripts/LONGPIPE-WEIGHTS-LICENSE.txt",
+    "ACKNOWLEDGEMENTS.md",
+    "LICENSE.md"
+  ],
   "scripts": {
     "assets": "node scripts/fetch-vision-assets.mjs",
     "dev": "vite",
@@ -20,7 +31,8 @@
     "test:browser": "playwright test"
   },
   "dependencies": {
-    "@mediapipe/tasks-vision": "0.10.32"
+    "@mediapipe/tasks-vision": "0.10.32",
+    "longpipe": "0.0.29"
   },
   "devDependencies": {
     "@playwright/test": "^1.61.1",

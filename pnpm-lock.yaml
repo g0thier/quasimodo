@@ -11,6 +11,9 @@ importers:
       '@mediapipe/tasks-vision':
         specifier: 0.10.32
         version: 0.10.32
+      longpipe:
+        specifier: 0.0.29
+        version: 0.0.29
     devDependencies:
       '@playwright/test':
         specifier: ^1.61.1
@@ -252,6 +255,9 @@ packages:
   lightningcss@1.33.0:
     resolution: {integrity: sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==}
     engines: {node: '>= 12.0.0'}
+
+  longpipe@0.0.29:
+    resolution: {integrity: sha512-Bxx8LgsNQ7OtA25m+6kSnOjChu5A0Jl91sxR2KeS6EBCHCxvvpw5ye7x7NeatqT9oGwMEej/KN58oO6luxbXYg==}
 
   nanoid@3.3.20:
     resolution: {integrity: sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ==}
@@ -499,6 +505,8 @@ snapshots:
       lightningcss-linux-x64-musl: 1.33.0
       lightningcss-win32-arm64-msvc: 1.33.0
       lightningcss-win32-x64-msvc: 1.33.0
+
+  longpipe@0.0.29: {}
 
   nanoid@3.3.20: {}
 

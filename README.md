@@ -76,6 +76,8 @@ pnpm exec quasimodo-assets public/vision
 
 In a Vite web app, serve `public/vision` at `/vision/`. Use the following in your camera start handler. Presets using only whole-frame effects need no vision assets.
 
+The engine uses Longpipe Medium for person and background masks. Rerun the asset command when upgrading from an earlier build so the host serves the Longpipe weights.
+
 ```js
 import { createCameraFilter, lightPreset } from 'quasimodo'
 
@@ -119,8 +121,6 @@ See [ACKNOWLEDGEMENTS.md](/ACKNOWLEDGEMENTS.md) for credits, upstream models, an
 
 - 🔬 **Status** — experimental
 - 🧭 **Roadmap** — improve frame rate with face and background effects enabled
-
-A local 720p check used a moving test portrait and the **Lumière douce** preset. Face tracking and person segmentation stayed active. The preview delivered approximately 28 fps in Chrome, 19 fps in Playwright Firefox, and 18 fps in Playwright WebKit. These figures describe one run on the development Mac. Safari also completed the local WebRTC demo with the synthetic source.
 
 ## 🔒 License
 
