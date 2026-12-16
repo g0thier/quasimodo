@@ -1,5 +1,16 @@
 export const contourPointLimit = 130
 
+export const faceReference = {
+  size: [360, 440],
+  eyes: [[131, 180], [229, 180]],
+  nose: [180, 230],
+  mouth: [180, 263],
+}
+
+const referenceEyeDistance = faceReference.eyes[1][0] - faceReference.eyes[0][0]
+const referenceNoseY = (faceReference.nose[1] - faceReference.eyes[0][1]) / referenceEyeDistance
+const referenceMouthY = (faceReference.mouth[1] - faceReference.eyes[0][1]) / referenceEyeDistance
+
 const corners = [[0.36, 0.34], [0.64, 0.34], [0.64, 0.66], [0.36, 0.66]]
 
 export function defaultMask() {
@@ -9,18 +20,32 @@ export function defaultMask() {
   }
 }
 
-export function faceFrame(eyes, width, height) {
-  if (!eyes || eyes.length !== 2) return null
-  const [left, right] = [...eyes].sort(([x], [nextX]) => x - nextX)
+export function faceFrame(landmarks, width, height) {
+  if (!landmarks || landmarks.length < 2) return null
+  const [firstEye, secondEye, nose, mouth] = landmarks
+  const [left, right] = [firstEye, secondEye].sort(([x], [nextX]) => x - nextX)
   const dx = (right[0] - left[0]) * width
   const dy = (right[1] - left[1]) * height
   const distance = Math.hypot(dx, dy)
   if (distance < 2) return null
-  return {
+  const frame = {
     x: (left[0] + right[0]) / 2, y: (left[1] + right[1]) / 2,
     u: [dx / width, dy / height], v: [-dy / width, dx / height],
   }
+  if (!nose || !mouth) return frame
+
+  // Keep both eyes fixed and fit the vertical axis to the nose and mouth in eye coordinates.
+  const [noseX, noseY] = transformPoint(nose, frame, true)
+  const [mouthX, mouthY] = transformPoint(mouth, frame, true)
+  if (![noseX, noseY, mouthX, mouthY].every(Number.isFinite) || !(mouthY > noseY && noseY > 0)) return frame
+  const weight = referenceNoseY ** 2 + referenceMouthY ** 2
+  const shear = clamp((referenceNoseY * noseX + referenceMouthY * mouthX) / weight, -0.55, 0.55)
+  const stretch = clamp((referenceNoseY * noseY + referenceMouthY * mouthY) / weight, 0.65, 1.55)
+  frame.v = frame.v.map((value, axis) => value * stretch + frame.u[axis] * shear)
+  return frame
 }
+
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 
 export function transformPoint([x, y], frame, inverse = false) {
   if (!frame) return [x, y]

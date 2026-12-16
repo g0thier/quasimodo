@@ -1,8 +1,7 @@
-import { defaultMask, faceFrame, transformNodes } from '../../camera-filter/geometry.js'
+import { defaultMask, faceFrame, faceReference, transformNodes } from '../../camera-filter/geometry.js'
 
-export const referenceSize = [360, 440]
-export const referenceEyes = [[131, 180], [229, 180]]
-  .map(([x, y]) => [x / referenceSize[0], y / referenceSize[1]])
+export const referenceSize = faceReference.size
+export const referenceEyes = faceReference.eyes.map(([x, y]) => [x / referenceSize[0], y / referenceSize[1]])
 export const referenceFrame = faceFrame(referenceEyes, ...referenceSize)
 
 export const referenceModes = { face: 'Visage', frame: 'Cadre vidéo' }

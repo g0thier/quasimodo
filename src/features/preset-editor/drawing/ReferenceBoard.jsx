@@ -1,7 +1,9 @@
 import { referenceModes, referenceSize } from './reference.js'
+import { faceReference } from '../../camera-filter/geometry.js'
 
 function ReferencePortrait() {
-  return <svg className="reference-art" viewBox="0 0 360 440" aria-hidden="true">
+  const { eyes, nose, mouth } = faceReference
+  return <svg className="reference-art" viewBox={`0 0 ${referenceSize.join(' ')}`} aria-hidden="true">
     <defs>
       <linearGradient id="portrait-paper" x2="1" y2="1">
         <stop stopColor="#292c3d" /><stop offset="1" stopColor="#1a1c29" />
@@ -28,11 +30,12 @@ function ReferencePortrait() {
       <path d="M84 137c18-9 29-42 63-56m101 32c-10-29-26-43-56-49m-73 52c26-9 49-34 58-51" fill="none" stroke="#777089" />
       <path d="M110 161c14-10 33-10 45-2m50 0c12-8 31-8 45 2" fill="none" strokeWidth="3" />
       <path d="M110 181q21-18 43 0-22 13-43 0Zm97 0q22-18 43 0-21 13-43 0Z" fill="#eee9f5" />
-      <circle cx="131" cy="180" r="6" fill="#625c7a" />
-      <circle cx="229" cy="180" r="6" fill="#625c7a" />
-      <path d="M176 183c-2 22-11 36-10 43 1 4 9 8 14 8s13-4 14-8" fill="none" />
-      <path d="M154 263c9-3 19-11 26-6 7-5 17 3 26 6-8 13-20 16-26 16s-18-3-26-16Z" fill="#a67f9c" />
-      <path d="M155 263q25 6 50 0M167 291q13 5 26 0" fill="none" />
+      {eyes.map(([x, y]) => <circle key={x} cx={x} cy={y} r="6" fill="#625c7a" />)}
+      <path transform={`translate(${nose.join(' ')})`} d="M-4-47c-2 22-11 36-10 43 1 4 9 8 14 8s13-4 14-8" fill="none" />
+      <g transform={`translate(${mouth.join(' ')})`}>
+        <path d="M-26 0c9-3 19-11 26-6 7-5 17 3 26 6-8 13-20 16-26 16S-18 13-26 0Z" fill="#a67f9c" />
+        <path d="M-25 0q25 6 50 0M-13 28q13 5 26 0" fill="none" />
+      </g>
     </g>
   </svg>
 }

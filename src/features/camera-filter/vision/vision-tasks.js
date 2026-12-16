@@ -31,7 +31,8 @@ export function createFaceTask(assetBase, createCanvas, loadSDK) {
       const size = box => box ? box.width * box.height : 0
       const largest = detections.reduce((best, detection) =>
         size(detection.boundingBox) > size(best?.boundingBox) ? detection : best, null)
-      return largest?.keypoints.slice(0, 2).map(({ x, y }) => [x, y]) ?? null
+      // BlazeFace reports the eyes, nose tip and mouth centre before the ear points.
+      return largest?.keypoints.slice(0, 4).map(({ x, y }) => [x, y]) ?? null
     },
     async close() {
       closed = true

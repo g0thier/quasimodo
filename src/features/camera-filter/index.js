@@ -33,7 +33,7 @@ export async function createCameraFilter(inputTrack, config = emptyPreset, {
   let frameTime = 0
   let lastFace = 0
   let lastPerson = 0
-  let eyes
+  let landmarks
   let mask
   let face
   let faceStrength = 0
@@ -50,7 +50,7 @@ export async function createCameraFilter(inputTrack, config = emptyPreset, {
         (layer.target === 'person' || layer.target === 'background')),
     }
     if (!wanted.face) {
-      eyes = face = undefined
+      landmarks = face = undefined
       faceStrength = 0
     }
     if (!wanted.person) mask = undefined
@@ -64,7 +64,7 @@ export async function createCameraFilter(inputTrack, config = emptyPreset, {
       errors[kind] = error
       if (kind === 'face' && value) {
         lastFace = performance.now()
-        eyes = value
+        landmarks = value
       }
       if (kind === 'person') {
         mask = value
@@ -76,7 +76,7 @@ export async function createCameraFilter(inputTrack, config = emptyPreset, {
   function publish(now, state) {
     const current = {
       state,
-      face: wanted?.face ? (errors.face ? 'unavailable' : eyes && now - lastFace < 360 ? 'tracked' : 'searching') : 'off',
+      face: wanted?.face ? (errors.face ? 'unavailable' : landmarks && now - lastFace < 360 ? 'tracked' : 'searching') : 'off',
       segmentation: wanted?.person ? (mask && now - lastPerson < 850 ? 'ready' : 'fallback') : 'off',
       visionErrors: { ...errors },
     }
@@ -99,7 +99,7 @@ export async function createCameraFilter(inputTrack, config = emptyPreset, {
     const delta = frameTime ? Math.min(100, now - frameTime) : 33
     frameTime = now
     vision?.tick(video, wanted, now)
-    const tracked = wanted.face && now - lastFace < 360 ? faceFrame(eyes, width, height) : null
+    const tracked = wanted.face && now - lastFace < 360 ? faceFrame(landmarks, width, height) : null
     if (tracked) {
       const blend = 1 - Math.exp(-delta / 64)
       if (!face) face = tracked
