@@ -1,4 +1,5 @@
 import { Fragment, useRef, useState } from 'react'
+import { presets } from '../presets/index.js'
 import { Icon } from './Tools.jsx'
 
 const actions = [
@@ -23,12 +24,14 @@ function ToolbarPopup({ label, title = label, icon, id, children }) {
   }}>
     <button type="button" ref={trigger} title={title} aria-label={label} aria-expanded={open}
       aria-controls={open ? id : undefined} onClick={() => { trigger.current.focus(); setOpen(!open) }}><Icon name={icon} /></button>
+    {/* Keep focus in the popup until click, including in browsers that do not focus clicked buttons. */}
     {open && <div className="toolbar-menu" id={id} role="group" aria-label={label}
+      onMouseDown={event => event.preventDefault()}
       onClick={event => { if (event.target.closest('button')) close() }}>{children}</div>}
   </div>
 }
 
-export function EditorToolbar({ keyboard, onKeyboard, onExport, onImport, onReset, onLightPreset, canTransform, onTransform }) {
+export function EditorToolbar({ keyboard, onKeyboard, onExport, onImport, onReset, onPreset, canTransform, onTransform }) {
   return <div className="editor-toolbar" role="group" aria-label="Commandes du projet">
     <ToolbarPopup label="Système de raccourcis clavier" title={`Raccourcis clavier · ${keyboard === 'mac' ? 'macOS' : 'Windows'}`}
       icon="keyboard" id="keyboard-options">
@@ -39,8 +42,8 @@ export function EditorToolbar({ keyboard, onKeyboard, onExport, onImport, onRese
     <button type="button" title="Importer JSON" aria-label="Importer JSON" onClick={onImport}><Icon name="database_upload" /></button>
     <button type="button" title="Réinitialiser la configuration" aria-label="Réinitialiser la configuration" onClick={onReset}><Icon name="select" /></button>
     <ToolbarPopup label="Préréglages" icon="style" id="preset-options">
-      <button type="button" onClick={onLightPreset}>Lumière douce</button>
-      <button type="button" onClick={onReset}>Preset vide</button>
+      {presets.map(({ label, preset }) =>
+        <button key={label} type="button" onClick={() => onPreset(preset)}>{label}</button>)}
     </ToolbarPopup>
     {actions.map(([operation, icon, label], i) => <Fragment key={operation}>
       {i % 2 === 0 && <div className="toolbar-divider" aria-hidden="true" />}

@@ -3,7 +3,7 @@ import { emptyPreset, parsePreset } from './preset.js'
 import { createRenderer } from './renderer.js'
 import { createVision } from './vision/vision.js'
 
-export { emptyPreset, lightPreset, parsePreset } from './preset.js'
+export { emptyPreset, parsePreset } from './preset.js'
 
 /**
  * Process one browser video track without taking ownership of it.

@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+import { presets } from '../../../../src/features/preset-editor/presets/index.js'
+import softbox from '../../../../src/features/preset-editor/presets/softbox.json' with { type: 'json' }
 
 async function install(page, layers) {
   await page.getByLabel('Importer un preset JSON').setInputFiles({
@@ -92,7 +94,7 @@ test('keyboard mode, Alt duplication and shared selection transforms', async ({ 
   const reset = page.getByRole('button', { name: 'Réinitialiser la configuration' })
   page.once('dialog', dialog => dialog.dismiss())
   await reset.click()
-  await expect(page.locator('.layer-list > li')).toHaveCount(3)
+  await expect(page.locator('.layer-list > li')).toHaveCount(softbox.layers.length)
   page.once('dialog', dialog => dialog.accept())
   await reset.click()
   await expect(page.locator('.layer-list > li')).toHaveCount(0)
@@ -268,17 +270,48 @@ test('only the Blur filter shows a radius control and softens the grain', async 
   await expect(radius).toHaveValue('32')
 })
 
-test('preset controls are in the top bar and deleting the last contour keeps the layer', async ({ page }) => {
+test('Softbox opens by default and the preset buttons switch the editor in both directions', async ({ page }) => {
   await page.goto('/')
   const toolbar = page.getByRole('group', { name: 'Commandes du projet' })
-  await toolbar.getByRole('button', { name: 'Préréglages' }).click()
-  await expect(toolbar.getByRole('button', { name: 'Preset vide' })).toBeVisible()
-  await toolbar.getByRole('button', { name: 'Lumière douce' }).click()
+  const trigger = toolbar.getByRole('button', { name: 'Préréglages' })
+  const menu = toolbar.getByRole('group', { name: 'Préréglages' })
+  const name = page.getByRole('textbox', { name: 'Nom du preset' })
+  const layers = page.locator('.layer-list > li')
+  const expectSoftbox = async () => {
+    await expect(name).toHaveValue(softbox.name)
+    await expect(layers).toHaveCount(softbox.layers.length)
+    expect(await layers.evaluateAll(items => items.map(item => item.dataset.layerId)))
+      .toEqual(softbox.layers.map(layer => layer.id))
+  }
+  const choose = async label => {
+    await trigger.click()
+    await expect(menu.getByRole('button')).toHaveText(presets.map(({ label }) => label))
+    await menu.getByRole('button', { name: label, exact: true }).click()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  }
+
+  await expectSoftbox()
+  for (let i = 0; i < 2; i++) {
+    await choose('Preset vide')
+    await expect(name).toHaveValue('Sans titre')
+    await expect(layers).toHaveCount(0)
+    await choose('Softbox')
+    await expectSoftbox()
+  }
+
+  await page.getByRole('button', { name: 'Annuler', exact: true }).click()
+  await expect(layers).toHaveCount(0)
+  await page.getByRole('button', { name: 'Rétablir', exact: true }).click()
+  await expectSoftbox()
+})
+
+test('deleting the last contour keeps the layer', async ({ page }) => {
+  await page.goto('/')
   const surface = page.getByLabel('Surface de dessin Bézier')
   await expect(surface.locator('[data-contour]')).toHaveCount(1)
   await surface.press('Delete')
   await expect(surface.locator('[data-contour]')).toHaveCount(0)
-  await expect(page.locator('.layer-list > li')).toHaveCount(3)
+  await expect(page.locator('.layer-list > li')).toHaveCount(softbox.layers.length)
   await page.getByRole('button', { name: 'Annuler', exact: true }).click()
   await expect(surface.locator('[data-contour]')).toHaveCount(1)
 })

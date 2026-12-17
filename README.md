@@ -59,9 +59,11 @@ pnpm dev
 ```
 
 1. Choose **Activer la caméra** or **Signal de test**.
-2. Open **Préréglages** in the top toolbar to try **Lumière douce** or start from **Preset vide**. Add fills, effects or adjustments from the filter icon in the left toolbar. Drag layers to reorder them. The engine processes the stack from bottom to top.
+2. The studio opens with **Softbox**. Use **Préréglages** in the top toolbar to reload **Softbox** or start from **Preset vide**. Add fills, effects or adjustments from the filter icon in the left toolbar. Drag layers to reorder them. The engine processes the stack from bottom to top.
 3. Select a layer, choose **Visage** or **Cadre vidéo**, and select **Plume**. Click on the reference to start a contour, drag to create handles, and click the first node to close the shape. Click an endpoint with the Pen to resume an open contour, then click its other endpoint to close it. Closing the contour switches to the Points tool. Press `P` to draw another contour. You can draw before turning on the camera.
 4. Switch to **WebRTC** to see what the local peer receives. Export the preset with **Exporter JSON**.
+
+To add a built-in preset to **Préréglages**, put its JSON file under `src/features/preset-editor/presets/` and register it with a button label in [`presets/index.js`](src/features/preset-editor/presets/index.js).
 
 Right-click the pen tool slot or click its active button again to choose between the four pen and anchor tools. On the drawing surface, use `P` for the pen, `A` to edit individual points and handles, `V` to move the whole path, `+` and `-` to add or remove anchor points, and `Shift+C` to convert an anchor. Use `C` for **Couper**. Click an anchor or segment to cut the path, and hold Alt/Option to add an anchor. Use `M` for rectangles and `L` for ellipses. Hold `Shift` to draw a square or circle, or `Alt/Option` to draw from the center. Each new contour adds a region to the selected layer’s mask. With the Move tool, Shift-click shapes to select several, then Alt/Option-drag to duplicate them. Use the top toolbar to rotate or flip the selection around its shared center. The keyboard menu switches between macOS and Windows shortcuts. Use `Alt/Option` to move one handle independently and `Shift` to constrain the handle angle. `Delete` removes the active contour and `Escape` cancels a new path. Use `Cmd/Ctrl+Z` to undo and add `Shift` to redo.
 
@@ -79,10 +81,10 @@ In a Vite web app, serve `public/vision` at `/vision/`. Use the following in you
 The engine uses Longpipe Medium for person and background masks. Rerun the asset command when upgrading from an earlier build so the host serves the Longpipe weights.
 
 ```js
-import { createCameraFilter, lightPreset } from 'quasimodo'
+import { createCameraFilter, emptyPreset } from 'quasimodo'
 
 const input = await navigator.mediaDevices.getUserMedia({ video: true })
-const filter = await createCameraFilter(input.getVideoTracks()[0], lightPreset, {
+const filter = await createCameraFilter(input.getVideoTracks()[0], emptyPreset, {
   assetBase: '/vision/',
   onStatus(update) {
     console.log(update.state, update.face, update.segmentation)

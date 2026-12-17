@@ -58,24 +58,4 @@ export function parsePreset(input) {
   return { version: 1, name: preset.name, layers }
 }
 
-export const emptyPreset = { version: 1, name: 'Sans titre', layers: [] }
-
-const oval = [
-  { at: [0, -0.54], in: [-0.46, 0], out: [0.46, 0] },
-  { at: [0.83, 0.34], in: [0, -0.49], out: [0, 0.49] },
-  { at: [0, 1.22], in: [0.46, 0], out: [-0.46, 0] },
-  { at: [-0.83, 0.34], in: [0, 0.49], out: [0, -0.49] },
-]
-const faceMask = { anchor: 'face', contours: [oval] }
-
-export const lightPreset = {
-  version: 1,
-  name: 'Lumière douce',
-  layers: [
-    { id: 'warmth', effect: 'color', target: 'mask', mask: faceMask, enabled: true, opacity: 0.45, edgeWidth: 0, edgeMode: 'centered',
-      ...defaultSettings('color'), temperature: 27, shadows: true },
-    { id: 'shadows', effect: 'curve', target: 'mask', mask: faceMask, enabled: true, opacity: 0.58, edgeWidth: 0, edgeMode: 'centered',
-      ...defaultSettings('curve'), points: [[0, 0], [0.2, 0.29], [0.52, 0.58], [0.83, 0.84], [1, 1]] },
-    { id: 'background', effect: 'blur', target: 'background', enabled: true, opacity: 1, edgeWidth: 0, edgeMode: 'centered', radius: 16 },
-  ],
-}
+export { default as emptyPreset } from '../preset-editor/presets/empty.json' with { type: 'json' }

@@ -102,6 +102,5 @@ export interface CameraFilter {
 }
 
 export const emptyPreset: Preset
-export const lightPreset: Preset
 export function parsePreset(input: unknown): Preset
 export function createCameraFilter(inputTrack: MediaStreamTrack, config?: unknown, options?: FilterOptions): Promise<CameraFilter>

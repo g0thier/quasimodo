@@ -15,6 +15,7 @@
   "files": [
     "src/features/camera-filter/**/*.js",
     "src/features/camera-filter/**/*.d.ts",
+    "src/features/preset-editor/presets/empty.json",
     "scripts/fetch-vision-assets.mjs",
     "scripts/MEDIAPIPE-LICENSE.txt",
     "scripts/LONGPIPE-LICENSE.txt",

@@ -1,22 +1,23 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { lightPreset, parsePreset } from '../../../src/features/camera-filter/preset.js'
+import { parsePreset } from '../../../src/features/camera-filter/preset.js'
+import softbox from '../../../src/features/preset-editor/presets/softbox.json' with { type: 'json' }
 
-test('exported light preset round trips without losing controls or handles', () => {
-  assert.deepEqual(parsePreset(JSON.stringify(lightPreset)), lightPreset)
+test('exported Softbox preset round trips without losing controls or handles', () => {
+  assert.deepEqual(parsePreset(JSON.stringify(softbox)), softbox)
 })
 
 test('rejects unknown versions, repeated IDs and unordered curve points', () => {
-  assert.throws(() => parsePreset({ ...lightPreset, version: 2 }), /version/)
-  assert.throws(() => parsePreset({ ...lightPreset, layers: [lightPreset.layers[0], lightPreset.layers[0]] }), /layer.id/)
-  const preset = structuredClone(lightPreset)
-  preset.layers[1].points = [[0, 0], [0.5, 0.6], [0.4, 0.2], [1, 1]]
+  assert.throws(() => parsePreset({ ...softbox, version: 2 }), /version/)
+  assert.throws(() => parsePreset({ ...softbox, layers: [softbox.layers[0], softbox.layers[0]] }), /layer.id/)
+  const preset = structuredClone(softbox)
+  preset.layers.find(layer => layer.effect === 'curve').points = [[0, 0], [0.5, 0.6], [0.4, 0.2], [1, 1]]
   assert.throws(() => parsePreset(preset), /curve order/)
 })
 
 test('v1 round trips a multizone mask and rejects the construction-era points field', () => {
-  const preset = structuredClone(lightPreset)
-  const mask = preset.layers[1].mask
+  const preset = structuredClone(softbox)
+  const mask = preset.layers[0].mask
   mask.contours.push(mask.contours[0].slice().reverse())
   assert.deepEqual(parsePreset(JSON.stringify(preset)), preset)
   mask.points = mask.contours[0]
@@ -25,7 +26,7 @@ test('v1 round trips a multizone mask and rejects the construction-era points fi
 })
 
 test('v1 preserves an empty mask and ignores retired blur and feather settings', () => {
-  const preset = structuredClone(lightPreset)
+  const preset = structuredClone(softbox)
   preset.layers[0].mask.contours = []
   const legacy = structuredClone(preset)
   legacy.layers[0].blur = 16
@@ -34,7 +35,7 @@ test('v1 preserves an empty mask and ignores retired blur and feather settings',
 })
 
 test('v1 stores open paths and rejects references to missing paths', () => {
-  const preset = structuredClone(lightPreset)
+  const preset = structuredClone(softbox)
   preset.layers[0].mask.openContours = [0]
   assert.deepEqual(parsePreset(JSON.stringify(preset)), preset)
   preset.layers[0].mask.openContours = [1]

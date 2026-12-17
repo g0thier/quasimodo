@@ -1,6 +1,6 @@
 import { closeResumedPath } from '../features/preset-editor/drawing/pen.js'
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
-import { createCameraFilter, emptyPreset, lightPreset, parsePreset } from 'quasimodo'
+import { createCameraFilter, parsePreset } from 'quasimodo'
 import { newLayer } from '../features/camera-filter/preset.js'
 import { createHistory, historyReducer } from '../features/preset-editor/history.js'
 import { spliceContours } from '../features/preset-editor/drawing/contours.js'
@@ -9,6 +9,7 @@ import { layerTypes } from '../features/camera-filter/filters/index.js'
 import { transformPoint } from '../features/camera-filter/geometry.js'
 import { EditorToolbar } from '../features/preset-editor/toolbar/EditorToolbar.jsx'
 import { LayerList } from '../features/preset-editor/layers/LayerList.jsx'
+import { defaultPreset, emptyPreset } from '../features/preset-editor/presets/index.js'
 import { GradientGuide } from '../features/camera-filter/filters/gradient/Gradient.jsx'
 import { detectKeyboard, keyLabel, usePressedKeys } from '../features/preset-editor/toolbar/shortcuts.js'
 import { transformContours } from '../features/preset-editor/drawing/transforms.js'
@@ -20,7 +21,6 @@ import { openLoopback } from '../features/webrtc-demo/loopback.js'
 import { createTestSource } from '../features/webrtc-demo/source.js'
 
 const filters = Object.entries(layerTypes).map(([id, { label, icon, group }]) => ({ id, label, icon, group }))
-const defaultLayer = lightPreset.layers.find(layer => layer.mask?.anchor === 'face').id
 const defaultDimensions = [16, 9]
 const layerWithPatch = (preset, id, patch) => ({
   ...preset, layers: preset.layers.map(layer => layer.id === id ? { ...layer, ...patch } : layer),
@@ -33,8 +33,8 @@ function bindVideo(element, stream) {
 }
 
 export function App() {
-  const [history, dispatch] = useReducer(historyReducer, lightPreset, createHistory)
-  const [selected, selectLayer] = useState(defaultLayer)
+  const [history, dispatch] = useReducer(historyReducer, defaultPreset, createHistory)
+  const [selected, selectLayer] = useState(defaultPreset.layers[0]?.id)
   const [patch, transient] = useState(null)
   const [phase, setPhase] = useState('idle')
   const [status, setStatus] = useState(null)
@@ -262,9 +262,15 @@ export function App() {
 
   function reset() {
     if (!window.confirm('Réinitialiser la configuration et retirer tous les calques ?')) return
+    loadPreset(emptyPreset)
+  }
+
+  function loadPreset(preset) {
     clean()
-    commit(emptyPreset)
-    selectLayer(null)
+    commit(preset)
+    const firstLayer = preset.layers[0]
+    if (firstLayer?.effect === 'gradient' && firstLayer.target !== 'mask') setBoardChoice('frame')
+    selectLayer(firstLayer?.id)
   }
 
   function transform(operation) {
@@ -294,11 +300,7 @@ export function App() {
     if (!file) return
     try {
       if (file.size > 1024 * 1024) throw new Error('Le fichier dépasse 1 Mo.')
-      const next = parsePreset(await file.text())
-      clean()
-      commit(next)
-      if (next.layers[0]?.effect === 'gradient' && next.layers[0].target !== 'mask') setBoardChoice('frame')
-      selectLayer(next.layers[0]?.id)
+      loadPreset(parsePreset(await file.text()))
       setMessage('Preset importé.')
     } catch (error) {
       setMessage(error instanceof SyntaxError ? 'Le fichier ne contient pas de JSON valide.' : error.message)
@@ -383,12 +385,6 @@ export function App() {
     setNode(null)
   }
 
-  function loadLightPreset() {
-    clean()
-    commit(lightPreset)
-    selectLayer(defaultLayer)
-  }
-
   function cancelPath() {
     transient(null)
     setResumedContour(null)
@@ -421,7 +417,7 @@ export function App() {
           onChange={event => commit({ ...history.present, name: event.target.value })} />
         <input type="file" accept=".json,application/json" ref={picker} onChange={upload} hidden aria-label="Importer un preset JSON" />
         <EditorToolbar keyboard={keyboard} onKeyboard={setKeyboard} onExport={download} onImport={() => picker.current.click()}
-          onReset={reset} onLightPreset={loadLightPreset} canTransform={shapeSelection.length > 0} onTransform={transform} />
+          onReset={reset} onPreset={loadPreset} canTransform={shapeSelection.length > 0} onTransform={transform} />
       </div>
       {message && <p className="project-message" role="status">{message}</p>}
     </header>
