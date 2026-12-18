@@ -6,8 +6,12 @@
   "type": "module",
   "packageManager": "pnpm@11.3.0",
   "exports": {
-    "types": "./src/features/camera-filter/index.d.ts",
-    "default": "./src/features/camera-filter/index.js"
+    ".": {
+      "types": "./src/features/camera-filter/index.d.ts",
+      "default": "./src/features/camera-filter/index.js"
+    },
+    "./softbox": "./src/features/preset-editor/presets/softbox.json",
+    "./assets": "./scripts/fetch-vision-assets.mjs"
   },
   "bin": {
     "quasimodo-assets": "./scripts/fetch-vision-assets.mjs"
@@ -16,6 +20,7 @@
     "src/features/camera-filter/**/*.js",
     "src/features/camera-filter/**/*.d.ts",
     "src/features/preset-editor/presets/empty.json",
+    "src/features/preset-editor/presets/softbox.json",
     "scripts/fetch-vision-assets.mjs",
     "scripts/MEDIAPIPE-LICENSE.txt",
     "scripts/LONGPIPE-LICENSE.txt",
