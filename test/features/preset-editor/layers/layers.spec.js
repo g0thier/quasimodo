@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { presets } from '../../../../src/features/preset-editor/presets/index.js'
+import cathodique from '../../../../src/features/preset-editor/presets/cathodique.json' with { type: 'json' }
 import softbox from '../../../../src/features/preset-editor/presets/softbox.json' with { type: 'json' }
 
 async function install(page, layers) {
@@ -277,11 +278,11 @@ test('Softbox opens by default and the preset buttons switch the editor in both 
   const menu = toolbar.getByRole('group', { name: 'Préréglages' })
   const name = page.getByRole('textbox', { name: 'Nom du preset' })
   const layers = page.locator('.layer-list > li')
-  const expectSoftbox = async () => {
-    await expect(name).toHaveValue(softbox.name)
-    await expect(layers).toHaveCount(softbox.layers.length)
+  const expectPreset = async preset => {
+    await expect(name).toHaveValue(preset.name)
+    await expect(layers).toHaveCount(preset.layers.length)
     expect(await layers.evaluateAll(items => items.map(item => item.dataset.layerId)))
-      .toEqual(softbox.layers.map(layer => layer.id))
+      .toEqual(preset.layers.map(layer => layer.id))
   }
   const choose = async label => {
     await trigger.click()
@@ -290,19 +291,21 @@ test('Softbox opens by default and the preset buttons switch the editor in both 
     await expect(trigger).toHaveAttribute('aria-expanded', 'false')
   }
 
-  await expectSoftbox()
+  await expectPreset(softbox)
+  await choose('Cathodique')
+  await expectPreset(cathodique)
   for (let i = 0; i < 2; i++) {
     await choose('Preset vide')
     await expect(name).toHaveValue('Sans titre')
     await expect(layers).toHaveCount(0)
     await choose('Softbox')
-    await expectSoftbox()
+    await expectPreset(softbox)
   }
 
   await page.getByRole('button', { name: 'Annuler', exact: true }).click()
   await expect(layers).toHaveCount(0)
   await page.getByRole('button', { name: 'Rétablir', exact: true }).click()
-  await expectSoftbox()
+  await expectPreset(softbox)
 })
 
 test('deleting the last contour keeps the layer', async ({ page }) => {
